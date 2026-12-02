@@ -9,6 +9,14 @@ const saveState = () => { try { sessionStorage.setItem(SAVE, JSON.stringify({ q:
 const plain = (s) => String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const collator = new Intl.Collator("de", { sensitivity: "base", numeric: true });
 
+// Server-eigene Items: Das Icon ist nur ein Platzhalter, eine Minecraft-ID gibt es dafür nicht.
+const CUSTOM = new Set(["Chicken Wing", "Lava-Spawner", "Wasser-Spawner", "Ominöses Banner", "Rickroll CD", "Seelenfeuer", "TP Item", "Verschlossene Truhe", "Zahnrad"]);
+function mcId(it) {
+  if (CUSTOM.has(it.name)) return "";
+  const m = /^(?:item|block)_([a-z0-9_]+)$/.exec(it.icon || "");
+  return m ? "minecraft:" + m[1] : "";
+}
+
 function filtered() {
   const q = plain(state.q.trim());
   let list = state.items.filter((it) => {
@@ -16,7 +24,7 @@ function filtered() {
     if (state.wert === "with" && it.wert === null) return false;
     if (state.wert === "without" && it.wert !== null) return false;
     if (!q) return true;
-    return plain(it.name).includes(q) || plain(it.beschreibung).includes(q) || plain(it.kategorie).includes(q);
+    return plain(it.name).includes(q) || plain(it.beschreibung).includes(q) || plain(it.kategorie).includes(q) || mcId(it).includes(q.replace(/\s+/g, "_"));
   });
   const [key, dir] = state.sort.split("-");
   const sign = dir === "desc" ? -1 : 1;
@@ -30,6 +38,24 @@ function filtered() {
     return collator.compare(a.name, b.name) * sign;
   });
   return list;
+}
+
+async function copy(text, btn) {
+  const old = btn.textContent;
+  try {
+    await navigator.clipboard.writeText(text);
+    btn.textContent = "Kopiert ✓";
+  } catch {
+    btn.textContent = "Nicht möglich";
+  }
+  btn.classList.add("done");
+  setTimeout(() => { btn.textContent = old; btn.classList.remove("done"); }, 1400);
+}
+
+function idRow(label, value) {
+  const b = h("button", { class: "btn btn-small copy", type: "button", text: "Kopieren" });
+  b.addEventListener("click", () => copy(value, b));
+  return [h("dt", { text: label }), h("dd", { class: "idrow" }, h("code", { text: value }), b)];
 }
 
 function valueLabel(it) {
@@ -59,9 +85,16 @@ function openDetail(it) {
         { class: "meta" },
         it.kategorie ? [h("dt", { text: "Kategorie" }), h("dd", { text: it.kategorie })] : null,
         it.beschreibung ? [h("dt", { text: "Beschreibung" }), h("dd", { text: it.beschreibung })] : null,
+        mcId(it) ? idRow("Item-ID", mcId(it)) : null,
+        mcId(it) ? idRow("Befehl", `/give @s ${mcId(it)} 1`) : null,
         h("dt", { text: "Zuletzt geändert" }),
-        h("dd", { text: `${fmtDate(it.zuletztGeaendert)} von ${it.geaendertVon}` })
+        h("dd", { text: `${fmtDate(it.zuletztGeaendert)} von ${it.geaendertVon}` }),
+        h("dt", { text: "Interne ID" }),
+        h("dd", { class: "muted" }, h("code", { text: it.id }))
       ),
+      mcId(it)
+        ? h("p", { class: "hint", text: "Die Item-ID ist aus dem Icon abgeleitet. Bei seltenen Items kann sie abweichen." })
+        : CUSTOM.has(it.name) ? h("p", { class: "hint", text: "Server-Item: Das Icon ist nur ein Platzhalter, es gibt keine Minecraft-ID dafür." }) : null,
       h("div", { class: "row row-end" }, h("button", { class: "btn btn-primary", type: "button", text: "Schließen", onclick: close }))
     )
   );
@@ -158,10 +191,12 @@ export async function renderList(root) {
     }
     const grid = cardView(list);
     results.append(grid);
+    const stagger = () => [...grid.children].slice(0, 40).forEach((li, i) => li.style.setProperty("--i", i));
     const token = ++renderToken;
     const rest = list.slice(240);
     if (rest.length) {
       grid.replaceChildren(...list.slice(0, 240).map(slot));
+      stagger();
       let i = 0;
       const step = () => {
         if (token !== renderToken || !grid.isConnected) return;
@@ -172,6 +207,7 @@ export async function renderList(root) {
       requestAnimationFrame(step);
     } else {
       grid.replaceChildren(...list.map(slot));
+      stagger();
     }
   }
 

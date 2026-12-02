@@ -34,6 +34,11 @@ html { scroll-behavior: smooth; }
 .slot:active { transform: translateY(1px); }
 .btn, .chip { transition: background-color .1s linear, transform .06s ease-out; }
 .btn:active, .chip:active { transform: translateY(2px); }
+.idrow { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.idrow code, .meta code { background: var(--slot); color: #fff; padding: .15rem .45rem; font-size: .95rem; overflow-wrap: anywhere; }
+.btn.copy.done { background: #d4f0d8; }
+.brand img { transition: transform .5s cubic-bezier(.3,1.6,.5,1); }
+.brand:hover img { transform: rotateY(360deg); }
 @media (prefers-reduced-motion: no-preference) {
   main > * { animation: seite .16s ease-out both; }
   @keyframes seite { from { opacity: 0; transform: translateY(5px); } }
@@ -41,4 +46,12 @@ html { scroll-behavior: smooth; }
   dialog[open]::backdrop { animation: fade .14s linear; }
   @keyframes dlg { from { opacity: 0; transform: translateY(8px) scale(.98); } }
   @keyframes fade { from { opacity: 0; } }
+  .slot-grid li { animation: slotin .25s cubic-bezier(.2,1.4,.4,1) both; animation-delay: calc(var(--i, 40) * 9ms); }
+  @keyframes slotin { from { opacity: 0; transform: scale(.7); } }
+  .btn.copy.done { animation: ping .3s ease-out; }
+  @keyframes ping { 50% { transform: scale(1.12); } }
+  .toast { animation: toastin .25s cubic-bezier(.2,1.3,.4,1); }
+  @keyframes toastin { from { transform: translateX(30px); opacity: 0; } }
+  .chips .chip { animation: seite .2s ease-out both; }
+  .stat-n { animation: ping .5s ease-out; }
 }
