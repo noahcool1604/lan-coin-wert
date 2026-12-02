@@ -1,6 +1,7 @@
 import { api, session } from "./api.js";
 import { HOTELS, GERICHT, WIRTSCHAFT, WIRTSCHAFT_HINWEIS } from "./data.js";
 import { h, clear, fmt, toast } from "./ui.js";
+import { texNode } from "./list.js";
 
 // Diese Seiten sind für alle offen.
 function page(root, title, lead, body) {
@@ -30,13 +31,12 @@ let calcRows = []; // { name, preis, menge }
 export async function renderRechner(root) {
   let entries = [];
   try {
-    entries = (await api.items()).items.filter((i) => i.wert !== null).map((i) => ({ name: i.name, preis: i.wert }));
+    entries = (await api.items()).items.filter((i) => i.wert !== null).map((i) => ({ name: i.name, preis: i.wert, icon: i.icon, kategorie: i.kategorie }));
   } catch (e) {
     toast(e.message, "bad");
   }
   entries.push(...HOTELS.map((s) => ({ name: `${s.name} (${s.dauer})`, preis: s.preis })), ...GERICHT.map((s) => ({ name: s.name, preis: s.preis })));
-  const byName = new Map(entries.map((e) => [e.name.toLowerCase(), e]));
-
+  
   const list = h("ul", { class: "calc-list" });
   const total = h("p", { class: "calc-total" });
   const draw = () => {
@@ -49,18 +49,46 @@ export async function renderRechner(root) {
     });
     total.textContent = `Gesamt: ${fmt(sum)} LC`;
   };
-  const dl = h("datalist", { id: "calc-names" }, entries.map((e) => h("option", { value: e.name })));
-  const item = h("input", { id: "calc-item", type: "text", list: "calc-names", autocomplete: "off", placeholder: "Item suchen …" });
+  const plain = (s) => String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const item = h("input", { id: "calc-item", type: "search", role: "combobox", "aria-expanded": "false", "aria-controls": "calc-pick", autocomplete: "off", placeholder: "Item suchen, z. B. Diamant …" });
   const qty = h("input", { id: "calc-qty", type: "number", min: 1, step: 1, value: 1, inputmode: "numeric" });
-  const add = () => {
-    const e = byName.get(item.value.trim().toLowerCase());
+  const pick = h("ul", { class: "pick", id: "calc-pick", role: "listbox", hidden: true });
+  let shown = [];
+  let active = -1;
+  const closePick = () => { pick.hidden = true; item.setAttribute("aria-expanded", "false"); active = -1; };
+  const mark = () => [...pick.children].forEach((li, i) => { const on = i === active; const b = li.firstElementChild; if (!b || b.tagName !== "BUTTON") return; b.setAttribute("aria-selected", String(on)); if (on) li.scrollIntoView({ block: "nearest" }); });
+  const choose = (e) => {
     const n = Number(qty.value);
-    if (!e) return toast("Dieses Item gibt es nicht. Wähle einen Namen aus der Liste.", "bad");
     if (!Number.isInteger(n) || n < 1) return toast("Die Menge muss eine ganze Zahl ab 1 sein.", "bad");
     const row = calcRows.find((r) => r.name === e.name);
     if (row) row.menge += n; else calcRows.push({ name: e.name, preis: e.preis, menge: n });
-    item.value = ""; qty.value = 1; draw(); item.focus();
+    item.value = ""; qty.value = 1; closePick(); draw(); item.focus();
+    toast(`${n}× ${e.name} hinzugefügt.`);
   };
+  const find = () => {
+    const q = plain(item.value.trim());
+    clear(pick);
+    if (!q) return closePick();
+    const starts = [], has = [];
+    for (const e of entries) { const n = plain(e.name); if (n.startsWith(q)) starts.push(e); else if (n.includes(q)) has.push(e); }
+    shown = [...starts, ...has].slice(0, 10);
+    active = shown.length ? 0 : -1;
+    if (!shown.length) pick.append(h("li", { class: "none", text: "Nichts gefunden." }));
+    shown.forEach((e) => pick.append(h("li", { role: "presentation" }, h("button", { type: "button", role: "option", class: "pick-btn", onmousedown: (ev) => ev.preventDefault(), onclick: () => choose(e) }, h("span", { class: "mini slot" }, texNode({ name: e.name, icon: e.icon }, "ico")), h("span", { class: "pick-name", text: e.name }), h("span", { class: "val", text: `${fmt(e.preis)} LC` })))));
+    pick.hidden = false;
+    item.setAttribute("aria-expanded", "true");
+    mark();
+  };
+  item.addEventListener("input", find);
+  item.addEventListener("focus", find);
+  item.addEventListener("blur", () => setTimeout(closePick, 120));
+  item.addEventListener("keydown", (ev) => {
+    if (ev.key === "ArrowDown" && shown.length) { ev.preventDefault(); active = (active + 1) % shown.length; mark(); }
+    else if (ev.key === "ArrowUp" && shown.length) { ev.preventDefault(); active = (active - 1 + shown.length) % shown.length; mark(); }
+    else if (ev.key === "Enter") { ev.preventDefault(); if (shown[active]) choose(shown[active]); else toast("Dieses Item gibt es nicht. Tippe einen Namen und wähle ihn aus.", "bad"); }
+    else if (ev.key === "Escape") closePick();
+  });
+  const add = () => { if (shown[active]) choose(shown[active]); else find(); item.focus(); };
   const copy = async () => {
     if (!calcRows.length) return toast("Die Liste ist leer.", "bad");
     const txt = calcRows.map((r) => `${r.menge}× ${r.name} = ${fmt(r.preis * r.menge)} LC`).join("\n") + `\nGesamt: ${fmt(calcRows.reduce((s, r) => s + r.preis * r.menge, 0))} LC`;
@@ -84,7 +112,7 @@ export async function renderRechner(root) {
   draw();
   page(root, "Liste erstellen", "Rechne aus, was ein Einkauf in LAN-Coins kostet.", [
     h("section", { class: "panel" },
-      h("div", { class: "calc-form" }, h("div", {}, h("label", { for: "calc-item", text: "Item" }), item, dl), h("div", {}, h("label", { for: "calc-qty", text: "Menge" }), qty), h("button", { class: "btn btn-primary", type: "button", text: "Hinzufügen", onclick: add })),
+      h("div", { class: "calc-form" }, h("div", { class: "combo" }, h("label", { for: "calc-item", text: "Item suchen" }), item, pick), h("div", {}, h("label", { for: "calc-qty", text: "Menge" }), qty), h("button", { class: "btn btn-primary", type: "button", text: "Hinzufügen", onclick: add })),
       list, total,
       h("div", { class: "row" }, h("button", { class: "btn", type: "button", text: "Liste kopieren", onclick: copy }), h("button", { class: "btn", type: "button", text: "Leeren", onclick: () => { calcRows = []; draw(); } }), shareBox)),
   ]);
