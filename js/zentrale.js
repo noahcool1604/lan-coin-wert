@@ -1,0 +1,185 @@
+// Admin-Zentrale: Spieler, Bann, TP, Konten, Scoreboards. Nur für Operatoren (prüft auch das Backend).
+import { API_BASE } from "./config.js";
+import { session } from "./api.js";
+import { h, clear, fmt, fmtDate, toast, openDialog, confirmDialog } from "./ui.js";
+
+async function call(method, path, body) {
+  const s = session.get();
+  if (!s) throw Object.assign(new Error("Bitte neu anmelden."), { status: 401 });
+  let res;
+  try {
+    res = await fetch(API_BASE + path, {
+      method,
+      headers: { authorization: "Bearer " + s.token, ...(body ? { "content-type": "application/json" } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new Error("Keine Verbindung zum Server.");
+  }
+  let data = null;
+  try { data = await res.json(); } catch { /* leer */ }
+  if (!res.ok) {
+    if (res.status === 401) session.clear();
+    throw Object.assign(new Error((data && data.error) || `Fehler ${res.status}`), { status: res.status });
+  }
+  return data;
+}
+
+function formDialog(title, fields, submitText, onSubmit) {
+  openDialog((close) => {
+    const err = h("p", { class: "error-text", role: "alert" });
+    const inputs = {};
+    const form = h(
+      "form",
+      {
+        novalidate: true,
+        onsubmit: async (e) => {
+          e.preventDefault();
+          err.textContent = "";
+          const v = {};
+          for (const f of fields) v[f.id] = f.type === "number" ? (inputs[f.id].value === "" ? NaN : Number(inputs[f.id].value)) : inputs[f.id].value.trim();
+          try { await onSubmit(v); close(); } catch (ex) { err.textContent = ex.message; }
+        },
+      },
+      fields.map((f) => {
+        const el = f.options
+          ? h("select", { id: "f-" + f.id }, f.options.map(([val, text]) => h("option", { value: val, text })))
+          : h("input", { id: "f-" + f.id, type: f.type || "text", value: f.value ?? "", placeholder: f.placeholder || "", list: f.list, autocomplete: "off", step: f.type === "number" ? "any" : undefined });
+        inputs[f.id] = el;
+        return h("div", { class: "field" }, h("label", { for: "f-" + f.id, text: f.label }), el);
+      }),
+      err,
+      h("div", { class: "row row-end" }, h("button", { class: "btn", type: "button", text: "Abbrechen", onclick: close }), h("button", { class: "btn btn-primary", type: "submit", text: submitText }))
+    );
+    return h("div", { class: "panel", role: "document" }, h("h2", { text: title }), form);
+  });
+}
+
+const TYPES = { tp: "Teleport", kick: "Kick", balance: "Konto", score: "Scoreboard" };
+const STATUS = { pending: "wartet", done: "ausgeführt", failed: "fehlgeschlagen" };
+
+export async function renderZentrale(root) {
+  clear(root);
+  if (!session.get()) {
+    root.append(h("section", { class: "panel" }, h("h1", { text: "Admin-Zentrale" }), h("p", { text: "Bitte melde dich zuerst an." }), h("a", { class: "btn btn-primary", href: "#/konto", text: "Zur Anmeldung" })));
+    return () => {};
+  }
+  let me;
+  try { me = await call("GET", "/api/me"); } catch (e) {
+    root.append(h("section", { class: "panel" }, h("h1", { text: "Admin-Zentrale" }), h("p", { class: "error-text", role: "alert", text: e.message })));
+    return () => {};
+  }
+  if (!me.user.admin) {
+    root.append(h("section", { class: "panel" }, h("h1", { text: "Admin-Zentrale" }), h("p", { text: "Dafür fehlt dir die Berechtigung. Die Zentrale ist nur für Operatoren (OP) des Servers." })));
+    return () => {};
+  }
+
+  let data = null;
+  let tab = "spieler";
+  let q = "";
+  let sbName = "";
+  let dead = false;
+  const body = h("div");
+  const tabs = h("div", { class: "chips", role: "group", "aria-label": "Bereiche der Zentrale" });
+  const names = h("datalist", { id: "zn" });
+  const status = h("p", { class: "count", role: "status" });
+
+  const act = async (payload, okText = "Aktion angelegt. Sie wird in wenigen Sekunden im Spiel ausgeführt.") => {
+    await call("POST", "/api/admin/action", payload);
+    toast(okText);
+    await load();
+  };
+  const banDialog = (name) =>
+    formDialog(`${name} bannen`, [{ id: "reason", label: "Grund (optional)" }], "Bannen", async (v) => {
+      await call("POST", "/api/admin/ban", { name, reason: v.reason });
+      toast(`${name} ist gebannt und wird gekickt, sobald er online ist.`);
+      await load();
+    });
+  const unban = async (name) => {
+    if (!(await confirmDialog({ title: "Bann aufheben", message: `${name} wieder zulassen?`, confirmText: "Entbannen" }))) return;
+    try { await call("POST", "/api/admin/unban", { name }); toast(`${name} ist entbannt.`); await load(); } catch (e) { toast(e.message, "bad"); }
+  };
+  const kick = (name) => formDialog(`${name} kicken`, [{ id: "reason", label: "Grund (optional)" }], "Kicken", (v) => act({ type: "kick", player: name, reason: v.reason }));
+  const tp = (name) =>
+    formDialog(`${name} teleportieren`, [
+      { id: "to", label: "Zu Spieler (leer lassen für Koordinaten)", list: "zn" },
+      { id: "x", label: "x", type: "number" }, { id: "y", label: "y", type: "number" }, { id: "z", label: "z", type: "number" },
+      { id: "dimension", label: "Dimension", options: [["overworld", "Oberwelt"], ["nether", "Nether"], ["the_end", "Ende"]] },
+    ], "Teleportieren", (v) => act({ type: "tp", player: name, to: v.to || undefined, x: v.x, y: v.y, z: v.z, dimension: v.dimension }));
+  const konto = (name) =>
+    formDialog(`Konto von ${name}`, [
+      { id: "mode", label: "Aktion", options: [["add", "Betrag addieren (negativ = abziehen)"], ["set", "Stand setzen"]] },
+      { id: "value", label: "LAN-Coins", type: "number" },
+    ], "Ausführen", (v) => act({ type: "balance", player: name, mode: v.mode, value: v.value }));
+  const score = (objective, name) =>
+    formDialog(`${name} in „${objective}“`, [
+      { id: "mode", label: "Aktion", options: [["set", "Stand setzen"], ["add", "Betrag addieren"]] },
+      { id: "value", label: "Wert", type: "number" },
+    ], "Ausführen", (v) => act({ type: "score", objective, player: name, mode: v.mode, value: v.value }));
+
+  const btn = (text, fn, cls = "btn btn-small") => h("button", { class: cls, type: "button", text, onclick: fn });
+
+  const views = {
+    spieler() {
+      const list = data.players.filter((p) => !q || p.name.toLowerCase().includes(q.toLowerCase()));
+      const search = h("input", { type: "search", placeholder: "Spieler suchen …", value: q, "aria-label": "Spieler suchen", oninput: (e) => { q = e.target.value; draw(); const i = body.querySelector("input[type=search]"); if (i) { i.focus(); i.setSelectionRange(q.length, q.length); } } });
+      return h("div", {}, search, list.length === 0 ? h("p", { class: "empty", text: "Keine Spieler gefunden." }) : h("ul", { class: "zlist" }, list.map((p) =>
+        h("li", {},
+          h("div", { class: "zname" }, h("strong", { text: p.name }), " ", p.online ? h("span", { class: "tag ok", text: "online" }) : null, p.admin ? h("span", { class: "tag", text: "OP" }) : null, p.banned ? h("span", { class: "tag bad", text: p.tagBanned ? "Bann-Tag" : "gebannt" }) : null, h("div", { class: "hint", text: `${fmt(p.balance)} LC` })),
+          h("div", { class: "row" },
+            p.online ? btn("TP", () => tp(p.name)) : null,
+            p.online && !p.admin ? btn("Kick", () => kick(p.name)) : null,
+            btn("Konto", () => konto(p.name)),
+            p.banned ? btn("Entbannen", () => unban(p.name)) : p.admin ? null : btn("Bannen", () => banDialog(p.name), "btn btn-small btn-danger"))))));
+    },
+    bann() {
+      const form = h("div", {}, btn("Spieler bannen …", () => formDialog("Spieler bannen", [{ id: "name", label: "Minecraft-Name", list: "zn" }, { id: "reason", label: "Grund (optional)" }], "Bannen", async (v) => { await call("POST", "/api/admin/ban", { name: v.name, reason: v.reason }); toast("Gebannt."); await load(); }), "btn btn-primary"));
+      const rows = [...data.bans.map((b) => ({ name: b.name, text: `${b.reason || "kein Grund"} · von ${b.by}, ${fmtDate(b.since)}` })), ...data.players.filter((p) => p.tagBanned && !data.bans.some((b) => b.name.toLowerCase() === p.name.toLowerCase())).map((p) => ({ name: p.name, text: "Bann-Tag im Spiel" }))];
+      return h("div", {}, h("p", { class: "muted", text: "Gebannte bekommen den Tag „Bann“ und werden sofort und immer wieder gekickt. Operatoren kann man nicht bannen." }), form, rows.length === 0 ? h("p", { class: "empty", text: "Niemand ist gebannt." }) : h("ul", { class: "zlist" }, rows.map((r) => h("li", {}, h("div", {}, h("strong", { text: r.name }), h("div", { class: "hint", text: r.text })), btn("Entbannen", () => unban(r.name))))));
+    },
+    aktionen() {
+      if (!data.actions.length) return h("p", { class: "empty", text: "Noch keine Aktionen." });
+      return h("ul", { class: "zlist" }, data.actions.map((a) => {
+        const p = a.payload;
+        const detail = a.type === "tp" ? (p.to ? `zu ${p.to}` : `${p.x} ${p.y} ${p.z} (${p.dimension})`) : a.type === "kick" ? p.reason || "" : a.type === "balance" ? `${p.mode === "add" ? "addieren" : "setzen"} ${fmt(p.value)}` : `${p.objective}: ${p.mode === "add" ? "addieren" : "setzen"} ${fmt(p.value)}`;
+        return h("li", {}, h("div", {}, h("strong", { text: `${TYPES[a.type] || a.type}: ${p.player}` }), h("div", { class: "hint", text: `${detail} · ${a.actor}, ${fmtDate(a.created)}${a.result ? " · " + a.result : ""}` })), h("span", { class: "tag " + (a.status === "done" ? "ok" : a.status === "failed" ? "bad" : ""), text: STATUS[a.status] || a.status }));
+      }));
+    },
+    scoreboards() {
+      const sbs = data.scoreboards || [];
+      if (!sbs.length) return h("p", { class: "empty", text: "Noch keine Scoreboards empfangen. Der Spielserver sendet sie etwa einmal pro Minute." });
+      if (!sbs.some((s) => s.name === sbName)) sbName = sbs.find((s) => s.name === "Bank") ? "Bank" : sbs[0].name;
+      const cur = sbs.find((s) => s.name === sbName);
+      const sel = h("select", { "aria-label": "Scoreboard", onchange: (e) => { sbName = e.target.value; draw(); } }, sbs.map((s) => h("option", { value: s.name, selected: s.name === sbName, text: s.displayName && s.displayName !== s.name ? `${s.displayName} (${s.name})` : s.name })));
+      const sorted = cur.scores.slice().sort((a, b) => b.score - a.score);
+      return h("div", {}, sel, h("p", { class: "hint", text: `Stand ${data.scoreboardsAt ? fmtDate(data.scoreboardsAt) : "?"}. Angezeigt werden höchstens 150 Einträge.` }), btn("Eintrag hinzufügen …", () => formDialog("Eintrag hinzufügen", [{ id: "name", label: "Spielername", list: "zn" }], "Weiter", (v) => { score(sbName, v.name); }), "btn"),
+        h("ul", { class: "zlist" }, sorted.map((e) => h("li", {}, h("div", {}, h("strong", { text: e.name }), h("div", { class: "hint", text: fmt(e.score) })), btn("Ändern", () => score(sbName, e.name))))));
+    },
+  };
+  const labels = { spieler: "Spieler", bann: "Bann", aktionen: "Aktionen", scoreboards: "Scoreboards" };
+
+  function draw() {
+    clear(tabs);
+    for (const [k, t] of Object.entries(labels)) tabs.append(h("button", { class: "chip", type: "button", "aria-pressed": String(tab === k), text: t, onclick: () => { tab = k; draw(); } }));
+    if (!data) return;
+    clear(names);
+    for (const p of data.players) names.append(h("option", { value: p.name }));
+    status.textContent = data.serverOnline ? "Spielserver ist online." : "Spielserver ist gerade nicht erreichbar. Aktionen werden erst danach ausgeführt.";
+    clear(body);
+    body.append(views[tab]());
+  }
+  async function load() {
+    try { data = await call("GET", "/api/admin/overview"); } catch (e) {
+      if (e.status === 401 || e.status === 403) { session.clear(); location.hash = "#/konto"; return; }
+      toast(e.message, "bad");
+      return;
+    }
+    if (!dead) draw();
+  }
+
+  root.append(h("section", { class: "panel" }, h("h1", { text: "Admin-Zentrale" }), h("p", { class: "lead", text: "Spieler verwalten, bannen, teleportieren, Konten und Scoreboards ändern. Aktionen laufen über den Spielserver." }), tabs, status, names), h("section", { class: "panel" }, body));
+  draw();
+  await load();
+  const timer = setInterval(() => { if (!document.querySelector("dialog[open]")) load(); }, 6000);
+  return () => { dead = true; clearInterval(timer); };
+}
