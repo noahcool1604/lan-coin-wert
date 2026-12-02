@@ -61,7 +61,7 @@ export async function renderAccount(root, { onAuthChange }) {
         h(
           "ol",
           { class: "steps" },
-          h("li", { text: "Schreibe im Spiel in den Chat: !login (oder gib den Befehl /lan:login ein)." }),
+          h("li", { text: "Gib im Spiel den Befehl /lan:login ein." }),
           h("li", { text: "Du bekommst einen 8-stelligen Code im Chat und als Meldung." }),
           h("li", { text: "Gib hier deinen Namen und den Code ein." }),
           h("li", { text: "Danach legst du ein Passwort fest. Beim nächsten Mal meldest du dich damit an." })
