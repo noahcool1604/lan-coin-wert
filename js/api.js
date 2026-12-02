@@ -11,7 +11,7 @@ export class ApiError extends Error {
 }
 
 // Die Sitzung liegt nur im sessionStorage (verschwindet, wenn der Tab geschlossen wird).
-// Es werden niemals Passwörter gespeichert. Es gibt keine, nur Einmalcodes.
+// Es werden niemals Passwörter gespeichert, nur die Sitzung (Token).
 export const session = {
   get() {
     try {
@@ -73,6 +73,8 @@ async function request(method, path, { body, auth = true, headers = {} } = {}) {
 export const api = {
   items: () => request("GET", "/api/items"),
   login: (name, code) => request("POST", "/api/login", { body: { name, code }, auth: false }),
+  loginPw: (name, password) => request("POST", "/api/login-pw", { body: { name, password }, auth: false }),
+  setPassword: (password) => request("POST", "/api/password", { body: { password } }),
   logout: () => request("POST", "/api/logout"),
   me: () => request("GET", "/api/me"),
   players: () => request("GET", "/api/players"),

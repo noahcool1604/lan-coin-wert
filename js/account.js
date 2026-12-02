@@ -11,7 +11,8 @@ export async function renderAccount(root, { onAuthChange }) {
     clearTimeout(timer);
   };
 
-  function showLogin(message = "") {
+  function showLogin(message = "", mode = "pw") {
+    if (mode === "pw") return showPwLogin(message);
     clear(root);
     const err = h("p", { class: "error-text", role: "alert", text: message });
     const name = h("input", { id: "name", type: "text", autocomplete: "username", autocapitalize: "off", spellcheck: "false", required: true, maxlength: 32 });
@@ -37,6 +38,7 @@ export async function renderAccount(root, { onAuthChange }) {
             session.set({ token: r.token, expiresAt: r.expiresAt, user: r.user });
             onAuthChange();
             toast(`Angemeldet als ${r.user.name}.`);
+            if (!r.user.hasPassword) toast("Lege jetzt dein Passwort fest.");
             load();
           } catch (ex) {
             err.textContent = ex.message;
@@ -55,16 +57,67 @@ export async function renderAccount(root, { onAuthChange }) {
         "section",
         { class: "panel" },
         h("h1", { text: "Anmelden" }),
-        h("p", { class: "lead", text: "Hier siehst du dein Guthaben und kannst anderen Spielern LAN-Coins schicken. Du brauchst kein Passwort, nur einen Code aus dem Spiel." }),
+        h("p", { class: "lead", text: "Beim ersten Mal und wenn du dein Passwort vergessen hast, brauchst du einen Code aus dem Spiel." }),
         h(
           "ol",
           { class: "steps" },
           h("li", { text: "Schreibe im Spiel in den Chat: !login (oder gib den Befehl /lan:login ein)." }),
           h("li", { text: "Du bekommst einen 8-stelligen Code im Chat und als Meldung." }),
-          h("li", { text: "Gib hier deinen Namen und den Code ein." })
+          h("li", { text: "Gib hier deinen Namen und den Code ein." }),
+          h("li", { text: "Danach legst du ein Passwort fest. Beim nächsten Mal meldest du dich damit an." })
         ),
         LOGIN_EXTRA_HELP ? h("p", { text: LOGIN_EXTRA_HELP }) : null,
-        form
+        form,
+        h("p", { class: "hint" }, "Du hast schon ein Passwort? ", h("a", { href: "#/konto", onclick: (e) => { e.preventDefault(); showLogin("", "pw"); }, text: "Mit Passwort anmelden" }))
+      )
+    );
+    name.focus({ preventScroll: true });
+  }
+
+  function showPwLogin(message = "") {
+    clear(root);
+    const err = h("p", { class: "error-text", role: "alert", text: message });
+    const name = h("input", { id: "name", type: "text", autocomplete: "username", autocapitalize: "off", spellcheck: "false", required: true, maxlength: 32 });
+    const pw = h("input", { id: "pw", type: "password", autocomplete: "current-password", required: true, maxlength: 100 });
+    const btn = h("button", { class: "btn btn-primary", type: "submit", text: "Anmelden" });
+    const form = h(
+      "form",
+      {
+        novalidate: true,
+        onsubmit: async (e) => {
+          e.preventDefault();
+          err.textContent = "";
+          const n = name.value.trim();
+          if (!n) { err.textContent = "Gib deinen Minecraft-Namen ein."; name.focus(); return; }
+          if (!pw.value) { err.textContent = "Gib dein Passwort ein."; pw.focus(); return; }
+          btn.disabled = true;
+          btn.textContent = "Prüfe …";
+          try {
+            const r = await api.loginPw(n, pw.value);
+            session.set({ token: r.token, expiresAt: r.expiresAt, user: r.user });
+            onAuthChange();
+            toast(`Angemeldet als ${r.user.name}.`);
+            load();
+          } catch (ex) {
+            err.textContent = ex.message;
+            btn.disabled = false;
+            btn.textContent = "Anmelden";
+          }
+        },
+      },
+      h("div", { class: "field" }, h("label", { for: "name", text: "Minecraft-Name" }), name),
+      h("div", { class: "field" }, h("label", { for: "pw", text: "Passwort" }), pw),
+      err,
+      btn
+    );
+    root.append(
+      h(
+        "section",
+        { class: "panel" },
+        h("h1", { text: "Anmelden" }),
+        h("p", { class: "lead", text: "Hier siehst du dein Guthaben und kannst anderen Spielern LAN-Coins schicken." }),
+        form,
+        h("p", { class: "hint" }, "Das erste Mal hier oder Passwort vergessen? ", h("a", { href: "#/konto", onclick: (e) => { e.preventDefault(); showLogin("", "code"); }, text: "Mit Code aus dem Spiel anmelden" }))
       )
     );
     name.focus({ preventScroll: true });
@@ -83,7 +136,7 @@ export async function renderAccount(root, { onAuthChange }) {
       if (dead) return;
       if (e.status === 401) {
         onAuthChange();
-        showLogin("Deine Sitzung ist abgelaufen. Melde dich bitte neu an.");
+        showLogin("Deine Sitzung ist abgelaufen. Melde dich bitte neu an.", "pw");
       } else {
         clear(root);
         root.append(
@@ -106,7 +159,7 @@ export async function renderAccount(root, { onAuthChange }) {
     session.clear();
     onAuthChange();
     toast("Abgemeldet.");
-    showLogin();
+    showLogin("", "pw");
   }
 
   function draw(me) {
@@ -186,7 +239,35 @@ export async function renderAccount(root, { onAuthChange }) {
         )
       : h("p", { class: "empty", text: "Noch keine Überweisungen. Hier erscheinen deine gesendeten und erhaltenen LAN-Coins." });
 
+    const pwNew = h("input", { id: "pwnew", type: "password", autocomplete: "new-password", minlength: 8, maxlength: 100, required: true });
+    const pwErr = h("p", { class: "error-text", role: "alert" });
+    const pwForm = h(
+      "form",
+      {
+        novalidate: true,
+        onsubmit: async (e) => {
+          e.preventDefault();
+          pwErr.textContent = "";
+          if (pwNew.value.length < 8) { pwErr.textContent = "Das Passwort muss mindestens 8 Zeichen lang sein."; pwNew.focus(); return; }
+          try {
+            await api.setPassword(pwNew.value);
+            toast("Passwort gespeichert. Beim nächsten Mal meldest du dich damit an.");
+            const s = session.get();
+            if (s) session.set({ ...s, user: { ...s.user, hasPassword: true } });
+            load();
+          } catch (ex) {
+            pwErr.textContent = ex.message;
+          }
+        },
+      },
+      h("div", { class: "field" }, h("label", { for: "pwnew", text: u.hasPassword ? "Neues Passwort" : "Dein Passwort" }), pwNew, h("p", { class: "hint", text: "Mindestens 8 Zeichen. Nimm kein Passwort, das du anderswo benutzt." })),
+      pwErr,
+      h("button", { class: "btn btn-primary", type: "submit", text: u.hasPassword ? "Passwort ändern" : "Passwort festlegen" })
+    );
+    const pwPanel = h("section", { class: "panel" }, h("h2", { text: u.hasPassword ? "Passwort ändern" : "Passwort festlegen" }), u.hasPassword ? null : h("p", { text: "Lege jetzt ein Passwort fest. Damit meldest du dich beim nächsten Mal ohne Code an." }), pwForm);
+
     root.append(
+      u.hasPassword ? null : pwPanel,
       h(
         "section",
         { class: "panel" },
@@ -202,7 +283,8 @@ export async function renderAccount(root, { onAuthChange }) {
         { class: "two" },
         h("section", { class: "panel" }, h("h2", { text: "LAN-Coins senden" }), form),
         h("section", { class: "panel" }, h("h2", { text: "Verlauf" }), history)
-      )
+      ),
+      u.hasPassword ? pwPanel : null
     );
   }
 

@@ -1,5 +1,5 @@
 import { api } from "./api.js";
-import { h, clear, fmt, fmtDate, openDialog, iconId, toneOf, firstLetter } from "./ui.js";
+import { h, clear, fmt, fmtDate, openDialog, iconId, toneOf, firstLetter, stackText, showTip, hideTip } from "./ui.js";
 
 const state = { items: null, q: "", cat: "", sort: "name-asc", view: "grid", wert: "all" };
 
@@ -41,7 +41,7 @@ function openDetail(it) {
       h(
         "div",
         { class: "detail-head" },
-        h("div", { class: "tex big tone-" + toneOf(it), "aria-hidden": "true" }, texNode(it, "ico")),
+        h("div", { class: "slot tone-" + toneOf(it), "aria-hidden": "true" }, texNode(it, "ico")),
         h(
           "div",
           {},
@@ -82,20 +82,24 @@ function texNode(it, cls) {
   return img;
 }
 
-function card(it) {
+function slot(it) {
   const open = it.wert === null;
   const btn = h(
     "button",
-    { class: "card", type: "button", "aria-label": `${it.name}, ${valueLabel(it)}`, onclick: () => openDetail(it) },
-    h("span", { class: "tex tone-" + toneOf(it), "aria-hidden": "true" }, texNode(it, "ico")),
-    h("span", { class: "nm", text: it.name }),
-    h("span", { class: "val" + (open ? " open" : ""), text: open ? "offen" : `${fmt(it.wert)} LC` })
+    { class: "slot tone-" + toneOf(it), type: "button", "aria-label": `${it.name}, ${valueLabel(it)}`, onclick: () => { hideTip(); openDetail(it); } },
+    texNode(it, "ico"),
+    h("span", { class: "stack" + (open ? " open" : "") + (!open && stackText(it.wert).length > 5 ? " long" : ""), "aria-hidden": "true", text: stackText(it.wert) })
   );
+  const show = () => showTip(btn, { name: it.name, value: open ? "Wert offen" : `${fmt(it.wert)} LAN-Coins`, cat: it.kategorie });
+  btn.addEventListener("mouseenter", show);
+  btn.addEventListener("focus", show);
+  btn.addEventListener("mouseleave", hideTip);
+  btn.addEventListener("blur", hideTip);
   return h("li", {}, btn);
 }
 
 function cardView(list) {
-  return h("ul", { class: "cards", "aria-label": "Gegenstände" }, list.map(card));
+  return h("ul", { class: "slot-grid", "aria-label": "Gegenstände" }, list.map(slot));
 }
 
 export async function renderList(root) {
