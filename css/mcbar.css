@@ -16,5 +16,27 @@
 .inv { list-style: none; margin: .5rem 0; padding: 0; display: grid; gap: .25rem; }
 .inv li { display: flex; align-items: center; gap: .5rem; }
 .inv small { margin-left: auto; }
-.inv .mini { width: 36px; height: 36px; flex: none; display: inline-block; }
-.inv .mini .ico { display: block; width: 100%; height: 100%; }
+
+main.wide { max-width: none; padding-inline: clamp(.75rem, 2vw, 2rem); }
+.adminlayout { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 1rem; align-items: start; }
+.sidenav { display: grid; gap: .25rem; position: sticky; top: .75rem; }
+.sidenav .chip { text-align: left; }
+.adminbody > div > .panel:first-child { margin-top: 0; }
+@media (max-width: 52rem) { .adminlayout { grid-template-columns: 1fr; } .sidenav { position: static; display: flex; flex-wrap: wrap; } }
+dialog:has(.player-view) { max-width: min(72rem, 96vw); }
+.invlayout { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 1rem; align-items: start; }
+.invpick { display: grid; gap: .25rem; margin-top: .5rem; max-height: 70vh; overflow: auto; }
+.invpick .chip { text-align: left; }
+@media (max-width: 52rem) { .invlayout { grid-template-columns: 1fr; } .invpick { max-height: 14rem; } }
+.invview { display: flex; gap: 1rem; align-items: flex-start; flex-wrap: wrap; margin: .5rem 0; }
+.invside { display: grid; gap: 4px; justify-items: start; }
+.invcap { font: 500 .85rem var(--pixel); color: var(--ink-soft); margin-top: .25rem; }
+.invgrid { display: grid; grid-template-columns: repeat(9, minmax(0, 3.4rem)); gap: 4px; }
+.invgrid.hot { margin-top: .6rem; padding-top: .6rem; border-top: 3px solid var(--slot-dark); }
+.cell { position: relative; width: 3.4rem; height: 3.4rem; padding: 0; border: 0; cursor: pointer; background: var(--slot); box-shadow: inset 3px 3px 0 var(--slot-dark), inset -3px -3px 0 #f4f5f9; }
+.cell.empty, .cell:disabled { cursor: default; }
+.cell:not(:disabled):hover, .cell:not(:disabled):focus-visible { background: #a6abbb; outline: 3px solid var(--bad); outline-offset: -3px; }
+.cell .ico { position: absolute; inset: 12%; width: 76%; height: 76%; display: block; }
+.cell .letter { position: absolute; inset: 0; display: grid; place-items: center; font: 700 1.4rem var(--pixel); color: #fff; text-shadow: 2px 2px 0 rgba(21, 27, 45, .45); }
+.cell .cnt { position: absolute; right: 3px; bottom: 1px; font: 700 .95rem var(--pixel); color: #fff; text-shadow: 2px 2px 0 #3f3f3f; }
+@media (max-width: 40rem) { .invgrid { grid-template-columns: repeat(9, minmax(0, 1fr)); } .cell { width: 100%; height: auto; aspect-ratio: 1; } }

@@ -57,7 +57,7 @@ function formDialog(title, fields, submitText, onSubmit) {
   });
 }
 
-const TYPES = { tp: "Teleport", kick: "Kick", balance: "Konto", score: "Scoreboard", inspector: "Inspektor" };
+const TYPES = { tp: "Teleport", kick: "Kick", balance: "Konto", score: "Scoreboard", inspector: "Inspektor", invdelete: "Item löschen" };
 const STATUS = { pending: "wartet", done: "ausgeführt", failed: "fehlgeschlagen" };
 
 export async function renderZentrale(root, opts = {}) {
@@ -77,7 +77,7 @@ export async function renderZentrale(root, opts = {}) {
   }
 
   let data = null;
-  let tab = "spieler";
+  let tab = opts.tab || "spieler";
   let q = "";
   let sbName = "";
   let dead = false;
@@ -179,12 +179,17 @@ export async function renderZentrale(root, opts = {}) {
     try { await savePlaces(places.markers.filter((_, k) => k !== i)); toast("Ort gelöscht."); } catch (e) { toast(e.message, "bad"); }
   };
 
-  // Inventare (nur Spieler, die gerade online sind; die Ender-Kiste kann das Pack nicht lesen)
+  // Inventare: Raster wie im Spiel. Online-Spieler live, Offline-Spieler als letzter bekannter Stand.
+  // Die Ender-Kiste kann ein Bedrock-Pack nicht auslesen.
   let invActive = false;
   let invData = {};
+  let invNames = ["*"];
+  let invSel = null;
+  let invWatch = 0;
   let lastInvPost = 0;
   let catById = null;
   loadIconData().then((c) => { catById = new Map(c.map((x) => [x.id, x.name])); }).catch(() => {});
+  const keyOfName = (n) => String(n).trim().toLowerCase();
   const requestInv = async (names) => {
     await call("POST", "/api/admin/inv", { names });
     lastInvPost = Date.now();
@@ -193,63 +198,84 @@ export async function renderZentrale(root, opts = {}) {
   };
   const refreshInv = async () => {
     if (!invActive) return;
+    if (!(invWatch > 0 || tab === "inventare")) { invActive = false; return; }
     try {
       if (Date.now() - lastInvPost > 30000) { await call("POST", "/api/admin/inv", { names: invNames }); lastInvPost = Date.now(); }
-      invData = (await call("GET", "/api/admin/inv")).inv || {};
+      invData = { ...invData, ...((await call("GET", "/api/admin/inv")).inv || {}) };
     } catch { /* nächster Versuch */ }
   };
-  let invNames = ["*"];
-  const invList = (e) => {
-    if (!e) return h("p", { class: "hint", text: "Noch keine Daten. Das dauert einige Sekunden." });
-    if (!e.online) return h("p", { class: "hint", text: "Spieler ist nicht online." });
-    if (!e.items.length) return h("p", { class: "empty", text: "Das Inventar ist leer." });
-    const rows = e.items.slice().sort((a, b) => (typeof a.s === "number" ? 0 : 1) - (typeof b.s === "number" ? 0 : 1) || (a.s > b.s ? 1 : -1));
-    return h("ul", { class: "inv" }, rows.map((i) => {
-      const nm = (catById && catById.get("item_" + i.id)) || i.id.replaceAll("_", " ");
-      const slot = typeof i.s === "number" ? (i.s < 9 ? `Hotbar ${i.s + 1}` : `Slot ${i.s + 1}`) : i.s;
-      let ico = null;
-      try { if (spriteFor("item_" + i.id)) ico = h("span", { class: "mini slot", "aria-hidden": "true" }, texNode({ name: nm, icon: "item_" + i.id }, "ico")); } catch { /* ohne Symbol */ }
-      return h("li", {}, ico, h("span", { text: `${i.n}× ${nm}${i.nm ? ` („${i.nm}“)` : ""}` }), h("small", { class: "muted", text: slot }));
-    }));
+  const isOnline = (name) => !!(data && data.players.find((p) => keyOfName(p.name) === keyOfName(name) && p.online));
+  const ensureInv = async (name) => {
+    try {
+      if (isOnline(name)) { invNames = [name]; await requestInv([name]); }
+      else { invData = { ...invData, ...((await call("GET", "/api/admin/inv?name=" + encodeURIComponent(name))).inv || {}) }; }
+    } catch (e) { toast(e.message, "bad"); }
+  };
+  const ARMOR = ["Kopf", "Brust", "Beine", "Füße"];
+  const itemName = (i) => (catById && catById.get("item_" + i.id)) || i.id.replaceAll("_", " ");
+  const slotLabel = (k) => (typeof k === "number" ? (k < 9 ? `Hotbar ${k + 1}` : `Inventar ${k - 8}`) : k);
+  const invGrid = (e, name, live) => {
+    if (!e) return h("p", { class: "hint", text: "Noch kein Stand vorhanden. Er wird gespeichert, sobald der Spieler online war und das Inventar abgefragt oder beim Verlassen gesichert wurde." });
+    const bySlot = new Map(e.items.map((i) => [i.s, i]));
+    const del = async (key, i) => {
+      if (!(await sure("Item löschen?", `${i.n}× ${itemName(i)} aus dem Inventar von ${name} entfernen? Das lässt sich nicht rückgängig machen.`, "Ja, löschen"))) return;
+      try { await act({ type: "invdelete", player: name, slot: key, item: i.id }, "Das Item wird im Spiel entfernt."); } catch (ex) { toast(ex.message, "bad"); }
+    };
+    const cell = (key) => {
+      const i = bySlot.get(key);
+      const label = slotLabel(key);
+      const b = h("button", { class: "cell" + (i ? "" : " empty"), type: "button", disabled: !i || !live, title: i ? `${i.n}× ${itemName(i)}${i.nm ? ` („${i.nm}“)` : ""} · ${label}${live ? " · Klick zum Löschen" : ""}` : label, "aria-label": i ? `${i.n}× ${itemName(i)}, ${label}` : `${label}, leer`, onclick: () => i && del(key, i) });
+      if (i) {
+        let ico = null;
+        try { if (spriteFor("item_" + i.id)) ico = texNode({ name: itemName(i), icon: "item_" + i.id }, "ico"); } catch { /* Buchstabe statt Symbol */ }
+        b.append(ico || h("span", { class: "letter", text: itemName(i).slice(0, 1).toUpperCase() }), i.n > 1 ? h("span", { class: "cnt", text: String(i.n) }) : null);
+      }
+      return b;
+    };
+    const range = (a, z) => Array.from({ length: z - a + 1 }, (_, k) => a + k);
+    return h("div", { class: "invview" },
+      h("div", { class: "invside" }, h("div", { class: "invcap", text: "Rüstung" }), ARMOR.map(cell), h("div", { class: "invcap", text: "Nebenhand" }), cell("Nebenhand")),
+      h("div", { class: "invmain" }, h("div", { class: "invgrid" }, range(9, 35).map(cell)), h("div", { class: "invgrid hot" }, range(0, 8).map(cell))));
+  };
+  const invBlock = (name) => {
+    const e = invData[keyOfName(name)];
+    const live = isOnline(name);
+    const state = live
+      ? h("p", { class: "hint", text: e ? "Live vom Spielserver. Ein Klick auf ein Item löscht es nach Rückfrage." : "Wird geladen …" })
+      : h("p", { class: "hint", text: e ? `Spieler ist offline. Letzter bekannter Stand: ${fmtDate(new Date(e.at).toISOString())}. Löschen geht nur bei Online-Spielern.` : "Spieler ist offline." });
+    return h("div", { class: "invblock" }, state, invGrid(e, name, live), h("p", { class: "hint", text: "Ender-Kiste: Bedrock stellt sie Packs nicht zur Verfügung, deshalb kann sie hier nicht angezeigt werden." }));
   };
 
   const playerDialog = (name) => {
-    const find = () => data.players.find((x) => x.name.toLowerCase() === name.toLowerCase()) || { name, balance: 0 };
+    invWatch++;
+    ensureInv(name);
     openDialog((close) => {
-      const p = find();
-      const sbRows = (data.scoreboards || []).flatMap((s) => s.scores.filter((e) => e.name.toLowerCase() === name.toLowerCase()).map((e) => ({ obj: s.name, label: s.displayName && s.displayName !== s.name ? s.displayName : s.name, score: e.score })));
+      const p = data.players.find((x) => keyOfName(x.name) === keyOfName(name)) || { name, balance: 0 };
+      const sbRows = (data.scoreboards || []).flatMap((s) => s.scores.filter((e) => keyOfName(e.name) === keyOfName(name)).map((e) => ({ obj: s.name, label: s.displayName && s.displayName !== s.name ? s.displayName : s.name, score: e.score })));
       const invBox = h("div");
       let timer = null;
       const drawInv = () => {
-        if (!invBox.isConnected) { clearInterval(timer); return; }
+        if (!invBox.isConnected) { clearInterval(timer); invWatch = Math.max(0, invWatch - 1); return; }
         clear(invBox);
-        invBox.append(h("h3", { text: "Inventar" }), invList(invData[name.toLowerCase()]), h("p", { class: "hint", text: "Die Ender-Kiste kann das Pack nicht auslesen (Einschränkung von Bedrock). Das Inventar gibt es nur, solange der Spieler online ist." }));
+        invBox.append(h("h3", { text: "Inventar" }), invBlock(name));
       };
-      const loadInv = async () => {
-        if (!(await sure("Inventar anzeigen?", `Das Inventar von ${name} wird vom Spielserver abgefragt und hier angezeigt.`, "Ja, anzeigen"))) return;
-        invNames = [name];
-        try { await requestInv([name]); } catch (e) { toast(e.message, "bad"); return; }
-        drawInv();
-        clearInterval(timer);
-        timer = setInterval(async () => { await refreshInv(); drawInv(); }, 5000);
-      };
+      drawInv();
+      timer = setInterval(async () => { await refreshInv(); drawInv(); }, 4000);
       const row = h("div", { class: "row" },
         btn("Konto ändern", () => konto(name)),
         p.banned ? btn("Entbannen", () => unban(name)) : p.admin ? null : btn("Bannen", () => banDialog(name), "btn btn-small btn-danger"),
         p.online ? btn("Teleportieren", () => tp(name)) : null,
         p.online && !p.admin ? btn("Kicken", () => kick(name)) : null,
-        p.online && (p.admin || isInsp(p)) ? btn("Inspektor geben", () => giveInspector(name)) : null,
-        p.online ? btn("Inventar anzeigen", loadInv) : null);
-      return h("div", { class: "panel", role: "document" },
+        p.online && (p.admin || isInsp(p)) ? btn("Inspektor geben", () => giveInspector(name)) : null);
+      return h("div", { class: "panel player-view", role: "document" },
         h("h2", { text: name }),
         h("p", {}, p.online ? h("span", { class: "tag ok", text: "online" }) : h("span", { class: "tag", text: "offline" }), " ", p.admin ? h("span", { class: "tag", text: "OP" }) : null, p.banned ? h("span", { class: "tag bad", text: "gebannt" }) : null),
-        h("p", { text: `Kontostand: ${fmt(p.balance)} LC` }),
-        h("p", { text: `Zuletzt online: ${p.online ? "jetzt" : p.lastSeen ? fmtDate(p.lastSeen) : "unbekannt"}` }),
+        h("p", { text: `Kontostand: ${fmt(p.balance)} LC · Zuletzt online: ${p.online ? "jetzt" : p.lastSeen ? fmtDate(p.lastSeen) : "unbekannt"}` }),
         row,
         h("h3", { text: "Scoreboards" }),
         sbRows.length ? h("ul", { class: "zlist" }, sbRows.map((r) => h("li", {}, h("div", {}, h("strong", { text: r.label }), h("div", { class: "hint", text: fmt(r.score) })), btn("Ändern", () => score(r.obj, name))))) : h("p", { class: "hint", text: "Keine Einträge in den bekannten Scoreboards." }),
         invBox,
-        h("div", { class: "row row-end" }, h("button", { class: "btn", type: "button", text: "Schließen", onclick: () => { clearInterval(timer); close(); } })));
+        h("div", { class: "row row-end" }, h("button", { class: "btn", type: "button", text: "Schließen", onclick: close })));
     });
   };
 
@@ -266,15 +292,17 @@ export async function renderZentrale(root, opts = {}) {
         mod ? (mod.length ? h("ul", { class: "zlist" }, mod.map((m) => h("li", {}, h("div", {}, h("strong", { text: m.name }), h("div", { class: "hint", text: `${m.x} ${m.y} ${m.z} (${dimOf(m.dim)})${m.hid ? " · privat" : ""}` })), h("div", { class: "row" }, btn("Hin …", () => goPlace({ name: m.name, x: m.x, y: m.y, z: m.z, dimension: dimOf(m.dim) })), btn("Als Ort übernehmen", () => addPlace({ name: m.name, x: m.x, y: m.y, z: m.z })))))) : h("p", { class: "empty", text: "Die Mod hat keine Marker." })) : h("p", { class: "hint", text: "Die Marker der TP-Mod kann das Pack nicht lesen (Bedrock speichert solche Daten getrennt je Pack). Lege die Orte hier von Hand an, am besten mit „Ort hinzufügen“." }));
     },
     inventare() {
-      const online = data.players.filter((p) => p.online);
-      const head = h("div", { class: "row" }, btn("Inventare aller Online-Spieler laden …", async () => {
+      const all = data.players;
+      if (!all.length) return h("p", { class: "empty", text: "Noch keine Spieler bekannt." });
+      if (!invSel || !all.some((p) => p.name === invSel)) { invSel = (all.find((p) => p.online) || all[0]).name; ensureInv(invSel); }
+      const pick = h("div", { class: "invpick", role: "group", "aria-label": "Spieler wählen" }, all.slice().sort((x, y) => (y.online - x.online) || x.name.localeCompare(y.name)).map((p) =>
+        h("button", { class: "chip", type: "button", "aria-pressed": String(p.name === invSel), text: p.name + (p.online ? " · online" : ""), onclick: async () => { invSel = p.name; await ensureInv(p.name); draw(); } })));
+      const allBtn = btn("Alle Online-Spieler neu laden …", async () => {
         if (!(await sure("Alle Inventare laden?", "Die Inventare aller Spieler, die gerade online sind, werden vom Spielserver abgefragt.", "Ja, alle laden"))) return;
         invNames = ["*"];
         try { await requestInv(["*"]); draw(); } catch (e) { toast(e.message, "bad"); }
-      }, "btn btn-primary"));
-      if (!online.length) return h("div", {}, head, h("p", { class: "empty", text: "Gerade ist niemand online." }));
-      return h("div", {}, head, h("p", { class: "hint", text: "Die Ender-Kiste kann das Pack nicht auslesen (Einschränkung von Bedrock)." }),
-        invActive ? h("ul", { class: "zlist" }, online.map((p) => h("li", {}, h("div", {}, h("strong", { text: p.name }), invList(invData[p.name.toLowerCase()]))))) : h("p", { class: "empty", text: "Noch nicht geladen." }));
+      });
+      return h("div", { class: "invlayout" }, h("div", {}, allBtn, pick), h("div", { class: "invshow" }, h("h3", { text: invSel }), invBlock(invSel)));
     },
     spieler() {
       const list = data.players.filter((p) => !q || p.name.toLowerCase().includes(q.toLowerCase()));
@@ -299,7 +327,7 @@ export async function renderZentrale(root, opts = {}) {
       if (!data.actions.length) return h("p", { class: "empty", text: "Noch keine Aktionen." });
       return h("ul", { class: "zlist" }, data.actions.map((a) => {
         const p = a.payload;
-        const detail = a.type === "tp" ? (p.to ? `zu ${p.to}` : `${p.x} ${p.y} ${p.z} (${p.dimension})`) : a.type === "kick" ? p.reason || "" : a.type === "inspector" ? "Block-Inspektor geben" : a.type === "balance" ? `${p.mode === "add" ? "addieren" : "setzen"} ${fmt(p.value)}` : `${p.objective}: ${p.mode === "add" ? "addieren" : "setzen"} ${fmt(p.value)}`;
+        const detail = a.type === "tp" ? (p.to ? `zu ${p.to}` : `${p.x} ${p.y} ${p.z} (${p.dimension})`) : a.type === "kick" ? p.reason || "" : a.type === "inspector" ? "Block-Inspektor geben" : a.type === "invdelete" ? `${p.item} aus Platz ${p.slot} entfernen` : a.type === "balance" ? `${p.mode === "add" ? "addieren" : "setzen"} ${fmt(p.value)}` : `${p.objective}: ${p.mode === "add" ? "addieren" : "setzen"} ${fmt(p.value)}`;
         return h("li", {}, h("div", {}, h("strong", { text: `${TYPES[a.type] || a.type}: ${p.player}` }), h("div", { class: "hint", text: `${detail} · ${a.actor}, ${fmtDate(a.created)}${a.result ? " · " + a.result : ""}` })), h("span", { class: "tag " + (a.status === "done" ? "ok" : a.status === "failed" ? "bad" : ""), text: STATUS[a.status] || a.status }));
       }));
     },
@@ -336,7 +364,7 @@ export async function renderZentrale(root, opts = {}) {
     if (!dead) draw();
   }
 
-  root.append(h("section", { class: "panel" }, ...(opts.embedded ? [] : [h("h1", { text: "Admin-Zentrale" }), h("p", { class: "lead", text: "Spieler verwalten, bannen, teleportieren, Konten und Scoreboards ändern, Block-Inspektor vergeben. Aktionen laufen über den Spielserver." })]), tabs, status, names), h("section", { class: "panel" }, body));
+  root.append(h("section", { class: "panel" }, ...(opts.embedded ? [] : [h("h1", { text: "Admin-Zentrale" }), h("p", { class: "lead", text: "Spieler verwalten, bannen, teleportieren, Konten und Scoreboards ändern, Block-Inspektor vergeben. Aktionen laufen über den Spielserver." })]), ...(opts.sidebar ? [] : [tabs]), status, names), h("section", { class: "panel" }, body));
   draw();
   await load();
   const timer = setInterval(() => { if (!document.querySelector("dialog[open]")) load(); }, 6000);

@@ -55,6 +55,7 @@ async function route() {
   else if (hash.startsWith("#/liste/")) name = "liste";
   else for (const [n, href] of TABS) if (n !== "list" && hash.startsWith(href)) name = n;
   drawNav(name);
+  main.classList.toggle("wide", name === "admin");
   const titles = Object.fromEntries(TABS.map(([n, , , t]) => [n, t]));
   document.title = titles[name] || (name === "liste" ? "Geteilte Liste – LAN-Coin Wert" : name === "konto" ? "Konto – LAN-Coin Wert" : "Admin – LAN-Coin Wert");
   if (name === "list") await renderList(main);
