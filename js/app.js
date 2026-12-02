@@ -10,8 +10,9 @@ const nav = document.getElementById("nav");
 const footAdmin = document.getElementById("foot-admin");
 let cleanup = null;
 
-const ROUTES = [
-  ["list", "#/", "Liste", "LAN-Coin Wert"],
+// Unterreiter der Seite "Preise"
+const TABS = [
+  ["list", "#/", "Items", "Preise – LAN-Coin Wert"],
   ["dienste", "#/dienste", "Dienste", "Dienste – LAN-Coin Wert"],
   ["wirtschaft", "#/wirtschaft", "Wirtschaft", "Wirtschaft – LAN-Coin Wert"],
   ["rechner", "#/rechner", "Rechner", "Rechner – LAN-Coin Wert"],
@@ -25,10 +26,19 @@ function currentUser() {
 function drawNav(route) {
   clear(nav);
   const u = currentUser();
-  const link = (href, text, name) => h("a", { href, text, "aria-current": route === name ? "page" : undefined });
-  nav.append(...ROUTES.map(([n, href, text]) => link(href, text, n)), link("#/konto", u ? "Mein Konto" : "Anmelden", "konto"));
+  const link = (href, text, active) => h("a", { href, text, "aria-current": active ? "page" : undefined });
+  const isPreise = TABS.some(([n]) => n === route);
+  nav.append(link("#/", "Preise", isPreise), link("#/konto", u ? "Mein Konto" : "Anmelden", route === "konto"));
   clear(footAdmin);
   if (u && u.admin) footAdmin.append(h("a", { href: "#/admin", text: "Verwaltung" }));
+}
+
+function tabBar(route) {
+  return h(
+    "div",
+    { class: "chips subtabs", role: "navigation", "aria-label": "Preise" },
+    TABS.map(([n, href, text]) => h("a", { class: "chip", href, text, "aria-current": n === route ? "page" : undefined, "aria-pressed": String(n === route) }))
+  );
 }
 
 async function route() {
@@ -40,9 +50,9 @@ async function route() {
   let name = "list";
   if (hash.startsWith("#/konto")) name = "konto";
   else if (hash.startsWith("#/admin")) name = "admin";
-  else for (const [n, href] of ROUTES) if (n !== "list" && hash.startsWith(href)) name = n;
+  else for (const [n, href] of TABS) if (n !== "list" && hash.startsWith(href)) name = n;
   drawNav(name);
-  const titles = Object.fromEntries(ROUTES.map(([n, , , t]) => [n, t]));
+  const titles = Object.fromEntries(TABS.map(([n, , , t]) => [n, t]));
   document.title = titles[name] || (name === "konto" ? "Konto – LAN-Coin Wert" : "Verwaltung – LAN-Coin Wert");
   if (name === "list") await renderList(main);
   else if (name === "dienste") renderDienste(main);
@@ -52,6 +62,7 @@ async function route() {
     cleanup = await renderAccount(main, { onAuthChange: () => { drawNav("konto"); } });
     if (!session.get()) main.append(featureOverview());
   } else await renderAdmin(main);
+  if (titles[name]) main.prepend(tabBar(name));
   window.scrollTo(0, 0);
 }
 
