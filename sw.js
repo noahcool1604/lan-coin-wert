@@ -12,6 +12,11 @@ self.addEventListener("fetch", (e) => {
   e.respondWith((async () => {
     const c = await caches.open(CACHE);
     const hit = await c.match(e.request);
+    if (/atlas\./.test(u.pathname)) {
+      const upd = fetch(e.request).then((res) => { if (res.ok) c.put(e.request, res.clone()); return res; });
+      if (hit) { upd.catch(() => {}); return hit; }
+      return upd;
+    }
     if (hit) return hit;
     const res = await fetch(e.request);
     if (res.ok) c.put(e.request, res.clone());

@@ -1,5 +1,6 @@
 /* Bilder laden weich, mehr Bewegung. Alles Bewegte schaltet sich bei "weniger Bewegung" ab. */
 .ico { transition: opacity .22s ease-out, transform .3s cubic-bezier(.2,1.5,.4,1); }
+.ico.sp { background: url("../assets/tex/atlas.webp") no-repeat; background-size: var(--atlas-w) var(--atlas-h); }
 .ico.wait { opacity: 0; transform: scale(.55); }
 .slot:has(.ico.wait) { background-image: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.28) 50%, transparent 70%); background-size: 220% 100%; }
 .pick-btn { transition: background-color .08s linear, padding-left .12s ease-out; }

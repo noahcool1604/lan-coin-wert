@@ -54,23 +54,29 @@ const obs = new MutationObserver((recs) => {
 });
 obs.observe(document.body, { childList: true, subtree: true });
 
-// Alle Texturen leise im Hintergrund holen, damit Suchen und Scrollen sofort bunt sind.
-const queued = new Set();
-export function prefetchIcons(items) {
-  if (navigator.connection?.saveData || !Array.isArray(items)) return;
-  const todo = [];
-  for (const it of items) {
-    const m = /^(item|block)_([a-z0-9_]+)$/.exec(it.icon || "");
-    if (!m) continue;
-    const src = `assets/tex/${m[1]}/${m[2]}.png`;
-    if (!queued.has(src)) { queued.add(src); todo.push(src); }
-  }
-  let i = 0;
-  const idle = window.requestIdleCallback || ((f) => setTimeout(f, 60));
-  const step = () => {
-    for (const src of todo.slice(i, i + 24)) { const im = new Image(); im.decoding = "async"; im.src = src; }
-    i += 24;
-    if (i < todo.length) idle(step);
-  };
-  if (todo.length) setTimeout(() => idle(step), 600);
+// Alle Icons stecken in einem einzigen Sammelbild (Atlas), gebaut beim Veröffentlichen.
+let atlas = null;
+export const atlasReady = fetch("assets/tex/atlas.json")
+  .then((r) => (r.ok ? r.json() : null))
+  .then((j) => {
+    if (!j || !Array.isArray(j.n)) return;
+    const m = new Map();
+    j.n.forEach((n, i) => m.set("item_" + n, i));
+    atlas = { ...j, m };
+    const root = document.documentElement.style;
+    root.setProperty("--atlas-w", (j.w / j.t) * 100 + "%");
+    root.setProperty("--atlas-h", (j.h / j.t) * 100 + "%");
+  })
+  .catch(() => {});
+
+// Liefert die Position des Icons im Sammelbild oder null (dann wird das Einzelbild geladen).
+export function spriteFor(icon) {
+  if (!atlas) return null;
+  const i = atlas.m.get(icon);
+  if (i === undefined) return null;
+  const x = (i % atlas.c) * atlas.s + 1;
+  const y = Math.floor(i / atlas.c) * atlas.s + 1;
+  return `${(x / (atlas.w - atlas.t)) * 100}% ${(y / (atlas.h - atlas.t)) * 100}%`;
 }
+
+export function prefetchIcons() {}

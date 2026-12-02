@@ -1,5 +1,5 @@
 import { session } from "./api.js";
-import "./fx.js";
+import { atlasReady } from "./fx.js";
 import { h, clear, loadIconData } from "./ui.js";
 import { renderList } from "./list.js";
 import { renderAccount } from "./account.js";
@@ -73,7 +73,7 @@ async function route() {
 }
 
 window.addEventListener("hashchange", route);
-await loadIconData();
+await Promise.all([loadIconData(), atlasReady]);
 route();
 
 if ("serviceWorker" in navigator) {

@@ -1,5 +1,6 @@
 import { api } from "./api.js";
 import { h, clear, fmt, fmtDate, openDialog, iconId, toneOf, firstLetter, stackText, showTip, hideTip } from "./ui.js";
+import { spriteFor } from "./fx.js";
 
 const SAVE = "lancoin.filter";
 const state = { items: null, q: "", cat: "", sort: "name-asc", view: "grid", wert: "all" };
@@ -110,6 +111,12 @@ function texSrc(it) {
   return id ? `assets/icons/${id}.png` : "";
 }
 export function texNode(it, cls) {
+  const sp = spriteFor(it.icon);
+  if (sp) {
+    const s = h("span", { class: cls + " sp", "aria-hidden": "true" });
+    s.style.backgroundPosition = sp;
+    return s;
+  }
   const src = texSrc(it);
   const letter = () => h("span", { class: "letter", "aria-hidden": "true", text: firstLetter(it.name) });
   if (!src) return letter();
