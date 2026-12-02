@@ -1,7 +1,10 @@
 import { api } from "./api.js";
 import { h, clear, fmt, fmtDate, openDialog, iconId, toneOf, firstLetter, stackText, showTip, hideTip } from "./ui.js";
 
+const SAVE = "lancoin.filter";
 const state = { items: null, q: "", cat: "", sort: "name-asc", view: "grid", wert: "all" };
+try { Object.assign(state, JSON.parse(sessionStorage.getItem(SAVE) || "{}")); } catch { /* ignorieren */ }
+const saveState = () => { try { sessionStorage.setItem(SAVE, JSON.stringify({ q: state.q, cat: state.cat, sort: state.sort })); } catch { /* ignorieren */ } };
 
 const plain = (s) => String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const collator = new Intl.Collator("de", { sensitivity: "base", numeric: true });
@@ -98,17 +101,21 @@ function slot(it) {
   return h("li", {}, btn);
 }
 
-function cardView(list) {
-  return h("ul", { class: "slot-grid", "aria-label": "Gegenstände" }, list.map(slot));
+let renderToken = 0;
+function cardView() {
+  return h("ul", { class: "slot-grid", "aria-label": "Gegenstände" });
 }
 
 export async function renderList(root) {
-  clear(root);
-  root.append(h("div", { class: "loading", text: "Lade Liste …" }));
+  if (!state.items) {
+    clear(root);
+    root.append(h("div", { class: "loading", text: "Lade Liste …" }));
+  }
   try {
     const data = await api.items();
     state.items = data.items;
   } catch (e) {
+    if (state.items) { /* alte Liste bleibt sichtbar */ } else {
     clear(root);
     root.append(
       h(
@@ -120,6 +127,7 @@ export async function renderList(root) {
       )
     );
     return;
+    }
   }
 
   const present = new Set(state.items.map((i) => i.kategorie).filter(Boolean));
@@ -143,22 +151,38 @@ export async function renderList(root) {
           "div",
           { class: "empty" },
           h("p", { text: "Nichts gefunden. Probiere einen anderen Suchbegriff oder entferne einen Filter." }),
-          h("button", { class: "btn", type: "button", text: "Filter zurücksetzen", onclick: () => { state.q = ""; state.cat = ""; state.wert = "all"; renderList(root); } })
+          h("button", { class: "btn", type: "button", text: "Filter zurücksetzen", onclick: () => { state.q = ""; state.cat = ""; state.wert = "all"; saveState(); renderList(root); } })
         )
       );
       return;
     }
-    results.append(cardView(list));
+    const grid = cardView(list);
+    results.append(grid);
+    const token = ++renderToken;
+    const rest = list.slice(240);
+    if (rest.length) {
+      grid.replaceChildren(...list.slice(0, 240).map(slot));
+      let i = 0;
+      const step = () => {
+        if (token !== renderToken || !grid.isConnected) return;
+        grid.append(...rest.slice(i, i + 360).map(slot));
+        i += 360;
+        if (i < rest.length) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    } else {
+      grid.replaceChildren(...list.map(slot));
+    }
   }
 
   let timer;
   const search = h("input", {
-    id: "q", type: "search", value: state.q, placeholder: "Item suchen …", autocomplete: "off", enterkeyhint: "search",
-    oninput: (e) => { clearTimeout(timer); timer = setTimeout(() => { state.q = e.target.value; rerender(); }, 120); },
+    id: "q", type: "search", value: state.q, placeholder: "Item suchen … (Taste / )", autocomplete: "off", enterkeyhint: "search",
+    oninput: (e) => { clearTimeout(timer); timer = setTimeout(() => { state.q = e.target.value; saveState(); rerender(); }, 120); },
   });
   const sort = h(
     "select",
-    { id: "sort", onchange: (e) => { state.sort = e.target.value; rerender(); } },
+    { id: "sort", onchange: (e) => { state.sort = e.target.value; saveState(); rerender(); } },
     [["name-asc", "Name von A bis Z"], ["name-desc", "Name von Z bis A"], ["wert-asc", "Wert aufsteigend"], ["wert-desc", "Wert absteigend"]].map(([v, t]) =>
       h("option", { value: v, selected: state.sort === v, text: t })
     )
@@ -168,10 +192,17 @@ export async function renderList(root) {
   const catRow = h("div", { class: "chips", role: "group", "aria-label": "Kategorie" });
   function drawChips() {
     clear(catRow);
-    catRow.append(chip("Alle", state.cat === "", () => { state.cat = ""; drawChips(); rerender(); }));
-    for (const c of cats) catRow.append(chip(c, state.cat === c, () => { state.cat = state.cat === c ? "" : c; drawChips(); rerender(); }));
+    catRow.append(chip("Alle", state.cat === "", () => { state.cat = ""; saveState(); drawChips(); rerender(); }));
+    for (const c of cats) catRow.append(chip(c, state.cat === c, () => { state.cat = state.cat === c ? "" : c; saveState(); drawChips(); rerender(); }));
   }
   drawChips();
+  const keys = (e) => {
+    if (!search.isConnected) { document.removeEventListener("keydown", keys); return; }
+    const typing = /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName);
+    if (e.key === "/" && !typing && !document.querySelector("dialog[open]")) { e.preventDefault(); search.focus(); search.select(); }
+    else if (e.key === "Escape" && document.activeElement === search && search.value) { search.value = ""; state.q = ""; saveState(); rerender(); }
+  };
+  document.addEventListener("keydown", keys);
 
   clear(root);
   root.append(

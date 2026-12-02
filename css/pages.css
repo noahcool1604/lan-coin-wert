@@ -26,3 +26,19 @@
 .tag.ok { background: #d4f0d8; color: var(--ok); }
 .tag.bad { background: #fbd5d1; color: var(--bad); }
 .tag + .tag { margin-left: .4rem; }
+
+/* Flüssigere Bedienung */
+html { scroll-behavior: smooth; }
+.slot { transition: background-color .08s linear, transform .08s ease-out; content-visibility: auto; contain-intrinsic-size: 76px; }
+.slot:hover, .slot:focus-visible { transform: translateY(-2px); }
+.slot:active { transform: translateY(1px); }
+.btn, .chip { transition: background-color .1s linear, transform .06s ease-out; }
+.btn:active, .chip:active { transform: translateY(2px); }
+@media (prefers-reduced-motion: no-preference) {
+  main > * { animation: seite .16s ease-out both; }
+  @keyframes seite { from { opacity: 0; transform: translateY(5px); } }
+  dialog[open] { animation: dlg .14s ease-out; }
+  dialog[open]::backdrop { animation: fade .14s linear; }
+  @keyframes dlg { from { opacity: 0; transform: translateY(8px) scale(.98); } }
+  @keyframes fade { from { opacity: 0; } }
+}
