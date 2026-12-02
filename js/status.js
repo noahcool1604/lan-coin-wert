@@ -27,7 +27,8 @@ function drawHotel() {
   if (rows.length === 1) {
     els.hotel.append("Freie Hotelzimmer: ", h("strong", { text: String(rows[0].s) }));
   } else {
-    els.hotel.append("Hotelzimmer: ", rows.map((e, i) => [i ? " · " : "", e.n + " ", h("strong", { text: String(e.s) })]));
+    els.hotel.append("Hotelzimmer: ");
+    rows.forEach((e, i) => els.hotel.append(i ? " · " : "", e.n + " ", h("strong", { text: String(e.s) })));
   }
 }
 
@@ -52,6 +53,7 @@ async function poll() {
     if (res.ok) {
       st = await res.json();
       fetchedAt = Date.now();
+      document.dispatchEvent(new CustomEvent("lc-status"));
     }
   } catch { /* offline: alten Stand behalten */ }
   draw();
@@ -71,4 +73,16 @@ export function startStatus() {
   setInterval(poll, 15000);
   setInterval(drawClock, 1000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
+}
+
+// Freie Zimmer je Hotelart (Scoreboard-Eintrag -> Hotelname auf der Dienste-Seite)
+const ROOM_KEYS = [["kapsel", ["capsel", "kapsel", "capsule"]], ["normal", ["basic", "normal"]], ["premium", ["premium"]]];
+export function freeRooms(serviceName) {
+  const mc = st && st.online && st.mc;
+  if (!mc || !Array.isArray(mc.hotel)) return null;
+  const svc = String(serviceName).toLowerCase();
+  const hit = ROOM_KEYS.find(([k]) => svc.includes(k));
+  if (!hit) return null;
+  const e = mc.hotel.find((r) => r.t !== "Player" && hit[1].some((w) => String(r.n).toLowerCase().includes(w)));
+  return e ? e.s : null;
 }

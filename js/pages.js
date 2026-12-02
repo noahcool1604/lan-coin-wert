@@ -1,3 +1,4 @@
+import { freeRooms } from "./status.js";
 import { api, session } from "./api.js";
 import { HOTELS, GERICHT, WIRTSCHAFT, WIRTSCHAFT_HINWEIS } from "./data.js";
 import { h, clear, fmt, toast } from "./ui.js";
@@ -10,13 +11,22 @@ function page(root, title, lead, body) {
 }
 
 const priceCard = (s) =>
-  h("li", {}, h("div", { class: "svc" }, h("div", {}, h("div", { class: "svc-name", text: s.name }), s.dauer ? h("div", { class: "hint", text: s.dauer }) : null, s.text ? h("div", { class: "hint", text: s.text }) : null), h("div", { class: "svc-price", text: `${fmt(s.preis)} LC` })));
+  h("li", {}, h("div", { class: "svc" }, h("div", {}, h("div", { class: "svc-name", text: s.name }), s.dauer ? h("div", { class: "hint", text: s.dauer }) : null, s.text ? h("div", { class: "hint", text: s.text }) : null, /hotel/i.test(s.name) ? h("div", { class: "hint room-free", "data-room": s.name }) : null), h("div", { class: "svc-price", text: `${fmt(s.preis)} LC` })));
 
 export function renderDienste(root) {
   page(root, "Dienstleistungen", "Hotels und Gericht auf dem LAN-Server. Preise in LAN-Coins.", [
     h("section", { class: "panel" }, h("h2", { text: "Hotels" }), h("ul", { class: "svc-list" }, HOTELS.map(priceCard))),
     h("section", { class: "panel" }, h("h2", { text: "Gericht" }), h("ul", { class: "svc-list" }, GERICHT.map(priceCard))),
   ]);
+  const upd = () => {
+    if (!root.isConnected) return document.removeEventListener("lc-status", upd);
+    for (const el of root.querySelectorAll("[data-room]")) {
+      const n = freeRooms(el.getAttribute("data-room"));
+      el.textContent = n === null ? "" : n > 0 ? `Noch ${n} Zimmer frei` : "Ausgebucht";
+    }
+  };
+  document.addEventListener("lc-status", upd);
+  upd();
 }
 
 export function renderWirtschaft(root) {
@@ -94,6 +104,22 @@ export async function renderRechner(root) {
     shown = [...starts, ...has].slice(0, 10);
     active = shown.length ? 0 : -1;
     if (!shown.length) pick.append(h("li", { class: "none", text: "Nichts gefunden." }));
+    const typed = item.value.trim();
+    if (typed.length <= 64 && !shown.some((e) => plain(e.name) === q)) {
+      const price = h("input", { type: "text", inputmode: "decimal", class: "custom-price", placeholder: "Preis pro Stück", "aria-label": `Preis für ${typed}`, autocomplete: "off" });
+      const addCustom = () => {
+        const p = Number(price.value.trim().replace(",", "."));
+        const n = Number(qty.value);
+        if (!Number.isFinite(p) || p < 0 || p > 1e9) return toast("Gib einen Preis ab 0 ein.", "bad");
+        if (!Number.isInteger(n) || n < 1) return toast("Die Menge muss eine ganze Zahl ab 1 sein.", "bad");
+        calcRows.push({ name: typed, preis: p, menge: n });
+        saveRows();
+        item.value = ""; qty.value = 1; closePick(); draw(); item.focus();
+        toast(`${n}× ${typed} (eigener Eintrag) hinzugefügt.`);
+      };
+      price.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); addCustom(); } });
+      pick.append(h("li", { class: "custom" }, h("span", { class: "pick-name", text: `„${typed}“ als eigenen Eintrag` }), price, h("button", { type: "button", class: "btn btn-small", text: "Hinzufügen", onclick: addCustom })));
+    }
     shown.forEach((e) => pick.append(h("li", { role: "presentation" }, h("button", { type: "button", role: "option", class: "pick-btn", onmousedown: (ev) => ev.preventDefault(), onclick: () => choose(e) }, h("span", { class: "mini slot" }, texNode({ name: e.name, icon: e.icon }, "ico")), h("span", { class: "pick-name", text: e.name }), h("span", { class: "val", text: `${fmt(e.preis)} LC` })))));
     pick.hidden = false;
     item.setAttribute("aria-expanded", "true");
@@ -101,11 +127,11 @@ export async function renderRechner(root) {
   };
   item.addEventListener("input", find);
   item.addEventListener("focus", find);
-  item.addEventListener("blur", () => setTimeout(closePick, 120));
+  item.addEventListener("blur", () => setTimeout(() => { if (!pick.contains(document.activeElement)) closePick(); }, 120));
   item.addEventListener("keydown", (ev) => {
     if (ev.key === "ArrowDown" && shown.length) { ev.preventDefault(); active = (active + 1) % shown.length; mark(); }
     else if (ev.key === "ArrowUp" && shown.length) { ev.preventDefault(); active = (active - 1 + shown.length) % shown.length; mark(); }
-    else if (ev.key === "Enter") { ev.preventDefault(); if (shown[active]) choose(shown[active]); else toast("Dieses Item gibt es nicht. Tippe einen Namen und wähle ihn aus.", "bad"); }
+    else if (ev.key === "Enter") { ev.preventDefault(); if (shown[active]) choose(shown[active]); else { const pi = pick.querySelector(".custom-price"); if (pi) pi.focus(); else toast("Dieses Item gibt es nicht.", "bad"); } }
     else if (ev.key === "Escape") closePick();
   });
   const add = () => { if (shown[active]) choose(shown[active]); else find(); item.focus(); };
