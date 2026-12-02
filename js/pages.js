@@ -2,39 +2,35 @@ import { api, session } from "./api.js";
 import { HOTELS, GERICHT, WIRTSCHAFT, WIRTSCHAFT_HINWEIS } from "./data.js";
 import { h, clear, fmt, toast } from "./ui.js";
 
-// Ohne Konto sieht man die Seite, kann sie aber nicht benutzen.
-function gated(root, title, lead, body) {
-  const locked = !session.get();
+// Diese Seiten sind für alle offen. Ohne Konto zeigt ein Hinweis, was nur mit Konto geht.
+function page(root, title, lead, body) {
   clear(root);
   const sec = h("section", { class: "panel" }, h("h1", { text: title }), h("p", { class: "lead", text: lead }));
-  root.append(sec);
-  if (locked) {
+  if (!session.get()) {
     sec.append(
       h(
         "div",
         { class: "gate" },
-        h("p", { text: "Zum Benutzen brauchst du ein Konto. Unten siehst du, was dich erwartet." }),
+        h("p", { text: "Mit einem Konto kannst du außerdem dein Guthaben sehen und LAN-Coins an andere Spieler überweisen." }),
         h("a", { class: "btn btn-primary", href: "#/konto", text: "Anmelden" })
       )
     );
   }
-  const box = h("div", { class: locked ? "locked" : "" }, body);
-  if (locked) { box.setAttribute("inert", ""); box.setAttribute("aria-hidden", "true"); }
-  root.append(box);
+  root.append(sec, h("div", {}, body));
 }
 
 const priceCard = (s) =>
   h("li", {}, h("div", { class: "svc" }, h("div", {}, h("div", { class: "svc-name", text: s.name }), s.dauer ? h("div", { class: "hint", text: s.dauer }) : null), h("div", { class: "svc-price", text: `${fmt(s.preis)} LC` })));
 
 export function renderDienste(root) {
-  gated(root, "Dienstleistungen", "Hotels und Gericht auf dem LAN-Server. Preise in LAN-Coins.", [
+  page(root, "Dienstleistungen", "Hotels und Gericht auf dem LAN-Server. Preise in LAN-Coins.", [
     h("section", { class: "panel" }, h("h2", { text: "Hotels" }), h("ul", { class: "svc-list" }, HOTELS.map(priceCard))),
     h("section", { class: "panel" }, h("h2", { text: "Gericht" }), h("ul", { class: "svc-list" }, GERICHT.map(priceCard))),
   ]);
 }
 
 export function renderWirtschaft(root) {
-  gated(root, "Wirtschaftsempfehlungen", "Richtwerte, damit der Einstieg auf dem Server fair bleibt.", [
+  page(root, "Wirtschaftsempfehlungen", "Richtwerte, damit der Einstieg auf dem Server fair bleibt.", [
     h("div", { class: "stats" }, WIRTSCHAFT.map((w) => h("section", { class: "panel stat" }, h("h2", { text: w.titel }), h("div", { class: "stat-n" }, h("span", { text: w.wert }), h("small", { text: " " + w.einheit })), w.text ? h("p", { class: "muted", text: w.text }) : null))),
     h("p", { class: "hint", text: WIRTSCHAFT_HINWEIS }),
   ]);
@@ -44,14 +40,10 @@ let calcRows = []; // { name, preis, menge }
 
 export async function renderRechner(root) {
   let entries = [];
-  if (session.get()) {
-    try {
-      entries = (await api.items()).items.filter((i) => i.wert !== null).map((i) => ({ name: i.name, preis: i.wert }));
-    } catch (e) {
-      toast(e.message, "bad");
-    }
-  } else {
-    entries = [{ name: "Diamant", preis: 16 }];
+  try {
+    entries = (await api.items()).items.filter((i) => i.wert !== null).map((i) => ({ name: i.name, preis: i.wert }));
+  } catch (e) {
+    toast(e.message, "bad");
   }
   entries.push(...HOTELS.map((s) => ({ name: `${s.name} (${s.dauer})`, preis: s.preis })), ...GERICHT.map((s) => ({ name: s.name, preis: s.preis })));
   const byName = new Map(entries.map((e) => [e.name.toLowerCase(), e]));
@@ -86,7 +78,7 @@ export async function renderRechner(root) {
     try { await navigator.clipboard.writeText(txt); toast("Liste kopiert."); } catch { toast("Kopieren nicht möglich. Markiere die Liste und kopiere sie von Hand.", "bad"); }
   };
   draw();
-  gated(root, "Liste erstellen", "Rechne aus, was ein Einkauf in LAN-Coins kostet.", [
+  page(root, "Liste erstellen", "Rechne aus, was ein Einkauf in LAN-Coins kostet.", [
     h("section", { class: "panel" },
       h("div", { class: "calc-form" }, h("div", {}, h("label", { for: "calc-item", text: "Item" }), item, dl), h("div", {}, h("label", { for: "calc-qty", text: "Menge" }), qty), h("button", { class: "btn btn-primary", type: "button", text: "Hinzufügen", onclick: add })),
       list, total,
@@ -96,6 +88,6 @@ export async function renderRechner(root) {
 
 // Übersicht unter dem Login: Was geht mit einem Konto?
 export function featureOverview() {
-  const f = [["Kontostand", "Sieh dein Guthaben direkt aus dem Spiel."], ["Überweisen", "Schicke anderen Spielern LAN-Coins."], ["Dienste", "Preise für Hotels und Gericht."], ["Wirtschaft", "Empfohlener Lohn, Startkapital, Arbeitslosengeld."], ["Rechner", "Einkaufslisten in LAN-Coins ausrechnen."]];
+  const f = [["Kontostand", "Sieh dein Guthaben direkt aus dem Spiel."], ["Überweisen", "Schicke anderen Spielern LAN-Coins."], ["Verlauf", "Alle gesendeten und erhaltenen LAN-Coins auf einen Blick."]];
   return h("section", { class: "panel" }, h("h2", { text: "Das kannst du mit Konto" }), h("ul", { class: "feat" }, f.map(([t, d]) => h("li", {}, h("strong", { text: t }), h("span", { class: "muted", text: " – " + d })))));
 }
