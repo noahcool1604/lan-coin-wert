@@ -3,8 +3,8 @@ import { atlasReady } from "./fx.js";
 import { h, clear, loadIconData } from "./ui.js";
 import { renderList } from "./list.js";
 import { renderAccount } from "./account.js";
-import { renderAdmin } from "./admin.js";
-import { renderZentrale } from "./zentrale.js";
+import { renderAdminHub } from "./adminhub.js";
+import { startStatus } from "./status.js";
 import { renderDienste, renderWirtschaft, renderRechner, renderListe, featureOverview } from "./pages.js";
 
 const main = document.getElementById("main");
@@ -32,7 +32,7 @@ function drawNav(route) {
   const isPreise = TABS.some(([n]) => n === route);
   nav.append(link("#/", "Preise", isPreise), link("#/konto", u ? "Mein Konto" : "Anmelden", route === "konto"));
   clear(footAdmin);
-  if (u && u.admin) footAdmin.append(h("a", { href: "#/zentrale", text: "Admin-Zentrale" }), " · ", h("a", { href: "#/admin", text: "Verwaltung" }));
+  if (u && u.admin) footAdmin.append(h("a", { href: "#/admin", text: "Admin" }));
 }
 
 function tabBar(route) {
@@ -51,13 +51,12 @@ async function route() {
   const hash = location.hash || "#/";
   let name = "list";
   if (hash.startsWith("#/konto")) name = "konto";
-  else if (hash.startsWith("#/zentrale")) name = "zentrale";
-  else if (hash.startsWith("#/admin")) name = "admin";
+  else if (hash.startsWith("#/zentrale") || hash.startsWith("#/admin")) name = "admin";
   else if (hash.startsWith("#/liste/")) name = "liste";
   else for (const [n, href] of TABS) if (n !== "list" && hash.startsWith(href)) name = n;
   drawNav(name);
   const titles = Object.fromEntries(TABS.map(([n, , , t]) => [n, t]));
-  document.title = titles[name] || (name === "liste" ? "Geteilte Liste – LAN-Coin Wert" : name === "konto" ? "Konto – LAN-Coin Wert" : name === "zentrale" ? "Admin-Zentrale – LAN-Coin Wert" : "Verwaltung – LAN-Coin Wert");
+  document.title = titles[name] || (name === "liste" ? "Geteilte Liste – LAN-Coin Wert" : name === "konto" ? "Konto – LAN-Coin Wert" : "Admin – LAN-Coin Wert");
   if (name === "list") await renderList(main);
   else if (name === "dienste") renderDienste(main);
   else if (name === "wirtschaft") renderWirtschaft(main);
@@ -66,8 +65,7 @@ async function route() {
   else if (name === "konto") {
     cleanup = await renderAccount(main, { onAuthChange: () => { drawNav("konto"); } });
     if (!session.get()) main.append(featureOverview());
-  } else if (name === "zentrale") cleanup = await renderZentrale(main);
-  else await renderAdmin(main);
+  } else cleanup = await renderAdminHub(main);
   if (titles[name]) main.prepend(tabBar(name));
   window.scrollTo(0, 0);
 }
@@ -75,6 +73,7 @@ async function route() {
 window.addEventListener("hashchange", route);
 await Promise.all([loadIconData(), atlasReady]);
 route();
+startStatus();
 
 if ("serviceWorker" in navigator) {
   const reg = () => navigator.serviceWorker.register("sw.js").catch(() => {});

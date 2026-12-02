@@ -7,7 +7,7 @@ const collator = new Intl.Collator("de", { sensitivity: "base", numeric: true })
 let catalog = [];
 let catalogByName = new Map();
 
-export async function renderAdmin(root) {
+export async function renderAdmin(root, opts = {}) {
   const s = session.get();
   clear(root);
   if (!s) {
@@ -32,8 +32,8 @@ export async function renderAdmin(root) {
   const panel = h("div");
   const tabs = h("div", { class: "tabs", role: "group", "aria-label": "Bereiche der Verwaltung" });
   let tab = "items";
-  const views = { items: itemsTab, import: importTab, players: playersTab, log: logTab };
-  const names = { items: "Einträge", import: "Import", players: "Spielerkonten", log: "Protokoll" };
+  const views = { items: itemsTab, import: importTab, log: logTab };
+  const names = { items: "Einträge", import: "Import", log: "Protokoll" };
 
   function drawTabs() {
     clear(tabs);
@@ -59,7 +59,7 @@ export async function renderAdmin(root) {
     }
   }
   drawTabs();
-  root.append(h("section", { class: "panel" }, h("h1", { text: "Verwaltung" }), h("p", { class: "lead", text: "Änderungen werden erst sichtbar, wenn du sie speicherst." }), tabs), h("section", { class: "panel" }, panel));
+  root.append(h("section", { class: "panel" }, ...(opts.embedded ? [] : [h("h1", { text: "Verwaltung" }), h("p", { class: "lead", text: "Änderungen werden erst sichtbar, wenn du sie speicherst." })]), tabs), h("section", { class: "panel" }, panel));
   show();
 
   // ---------------------------------------------------------------- Einträge

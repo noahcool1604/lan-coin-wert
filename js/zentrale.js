@@ -58,7 +58,7 @@ function formDialog(title, fields, submitText, onSubmit) {
 const TYPES = { tp: "Teleport", kick: "Kick", balance: "Konto", score: "Scoreboard", inspector: "Inspektor" };
 const STATUS = { pending: "wartet", done: "ausgeführt", failed: "fehlgeschlagen" };
 
-export async function renderZentrale(root) {
+export async function renderZentrale(root, opts = {}) {
   clear(root);
   if (!session.get()) {
     root.append(h("section", { class: "panel" }, h("h1", { text: "Admin-Zentrale" }), h("p", { text: "Bitte melde dich zuerst an." }), h("a", { class: "btn btn-primary", href: "#/konto", text: "Zur Anmeldung" })));
@@ -139,7 +139,7 @@ export async function renderZentrale(root) {
           h("div", { class: "zname" }, h("strong", { text: p.name }), " ", p.online ? h("span", { class: "tag ok", text: "online" }) : null, p.admin ? h("span", { class: "tag", text: "OP" }) : null, p.banned ? h("span", { class: "tag bad", text: p.tagBanned ? "Bann-Tag" : "gebannt" }) : null, isInsp(p) && !p.admin ? h("span", { class: "tag", text: "Inspektor" }) : null, h("div", { class: "hint", text: `${fmt(p.balance)} LC` })),
           h("div", { class: "row" },
             p.online ? btn("TP", () => tp(p.name)) : null,
-            p.online && (p.admin || isInsp(p)) ? btn("Inspektor geben", () => giveInspector(p.name)) : null,
+            (p.admin || isInsp(p)) ? btn("Inspektor geben", () => giveInspector(p.name)) : null,
             !p.admin ? btn(isInsp(p) ? "Inspektor entziehen" : "Inspektor erlauben", () => allow(p.name, !isInsp(p))) : null,
             p.online && !p.admin ? btn("Kick", () => kick(p.name)) : null,
             btn("Konto", () => konto(p.name)),
@@ -190,7 +190,7 @@ export async function renderZentrale(root) {
     if (!dead) draw();
   }
 
-  root.append(h("section", { class: "panel" }, h("h1", { text: "Admin-Zentrale" }), h("p", { class: "lead", text: "Spieler verwalten, bannen, teleportieren, Konten und Scoreboards ändern, Block-Inspektor vergeben. Aktionen laufen über den Spielserver." }), tabs, status, names), h("section", { class: "panel" }, body));
+  root.append(h("section", { class: "panel" }, ...(opts.embedded ? [] : [h("h1", { text: "Admin-Zentrale" }), h("p", { class: "lead", text: "Spieler verwalten, bannen, teleportieren, Konten und Scoreboards ändern, Block-Inspektor vergeben. Aktionen laufen über den Spielserver." })]), tabs, status, names), h("section", { class: "panel" }, body));
   draw();
   await load();
   const timer = setInterval(() => { if (!document.querySelector("dialog[open]")) load(); }, 6000);

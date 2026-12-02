@@ -1,0 +1,9 @@
+.mcbar { background: var(--night); color: #dfe4f2; border-bottom: 2px solid #000; font: 400 .9rem/1.3 var(--text); display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; justify-content: center; padding: .35rem 1rem; }
+.mcbar:empty { display: none; }
+.mcbar strong { color: var(--coin); font-family: var(--pixel); font-weight: 700; }
+.mcbar .mc-item { display: inline-flex; align-items: center; gap: .4rem; }
+.mc-dot { width: .6rem; height: .6rem; border-radius: 50%; display: inline-block; background: #7a7f93; }
+.mc-dot.on { background: #4cc35f; }
+.mc-dot.off { background: #d9584e; }
+.mc-clock { font-variant-numeric: tabular-nums; }
+.mc-clock:empty, .mc-hotel:empty { display: none; }
