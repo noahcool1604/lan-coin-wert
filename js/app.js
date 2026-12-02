@@ -3,6 +3,7 @@ import { h, clear, loadIconData } from "./ui.js";
 import { renderList } from "./list.js";
 import { renderAccount } from "./account.js";
 import { renderAdmin } from "./admin.js";
+import { renderZentrale } from "./zentrale.js";
 import { renderDienste, renderWirtschaft, renderRechner, featureOverview } from "./pages.js";
 
 const main = document.getElementById("main");
@@ -30,7 +31,7 @@ function drawNav(route) {
   const isPreise = TABS.some(([n]) => n === route);
   nav.append(link("#/", "Preise", isPreise), link("#/konto", u ? "Mein Konto" : "Anmelden", route === "konto"));
   clear(footAdmin);
-  if (u && u.admin) footAdmin.append(h("a", { href: "#/admin", text: "Verwaltung" }));
+  if (u && u.admin) footAdmin.append(h("a", { href: "#/zentrale", text: "Admin-Zentrale" }), " · ", h("a", { href: "#/admin", text: "Verwaltung" }));
 }
 
 function tabBar(route) {
@@ -49,11 +50,12 @@ async function route() {
   const hash = location.hash || "#/";
   let name = "list";
   if (hash.startsWith("#/konto")) name = "konto";
+  else if (hash.startsWith("#/zentrale")) name = "zentrale";
   else if (hash.startsWith("#/admin")) name = "admin";
   else for (const [n, href] of TABS) if (n !== "list" && hash.startsWith(href)) name = n;
   drawNav(name);
   const titles = Object.fromEntries(TABS.map(([n, , , t]) => [n, t]));
-  document.title = titles[name] || (name === "konto" ? "Konto – LAN-Coin Wert" : "Verwaltung – LAN-Coin Wert");
+  document.title = titles[name] || (name === "konto" ? "Konto – LAN-Coin Wert" : name === "zentrale" ? "Admin-Zentrale – LAN-Coin Wert" : "Verwaltung – LAN-Coin Wert");
   if (name === "list") await renderList(main);
   else if (name === "dienste") renderDienste(main);
   else if (name === "wirtschaft") renderWirtschaft(main);
@@ -61,7 +63,8 @@ async function route() {
   else if (name === "konto") {
     cleanup = await renderAccount(main, { onAuthChange: () => { drawNav("konto"); } });
     if (!session.get()) main.append(featureOverview());
-  } else await renderAdmin(main);
+  } else if (name === "zentrale") cleanup = await renderZentrale(main);
+  else await renderAdmin(main);
   if (titles[name]) main.prepend(tabBar(name));
   window.scrollTo(0, 0);
 }

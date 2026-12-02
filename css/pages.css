@@ -19,3 +19,9 @@
 .feat { margin: 0; padding-left: 1.2rem; display: grid; gap: .4rem; }
 .tex .ico { image-rendering: auto; }
 #nav { flex-wrap: wrap; }
+.zlist { list-style: none; margin: 1rem 0 0; padding: 0; }
+.zlist li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; padding: .7rem 0; border-bottom: 1px solid var(--line); }
+.zname { min-width: 0; overflow-wrap: anywhere; }
+.tag.ok { background: #12301a; color: var(--ok); }
+.tag.bad { background: #3a1814; color: var(--bad); }
+.tag + .tag { margin-left: .3rem; }
