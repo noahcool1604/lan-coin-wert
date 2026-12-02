@@ -1,22 +1,11 @@
-import { api, session } from "./api.js";
+import { api } from "./api.js";
 import { HOTELS, GERICHT, WIRTSCHAFT, WIRTSCHAFT_HINWEIS } from "./data.js";
 import { h, clear, fmt, toast } from "./ui.js";
 
-// Diese Seiten sind für alle offen. Ohne Konto zeigt ein Hinweis, was nur mit Konto geht.
+// Diese Seiten sind für alle offen.
 function page(root, title, lead, body) {
   clear(root);
-  const sec = h("section", { class: "panel" }, h("h1", { text: title }), h("p", { class: "lead", text: lead }));
-  if (!session.get()) {
-    sec.append(
-      h(
-        "div",
-        { class: "gate" },
-        h("p", { text: "Mit einem Konto kannst du außerdem dein Guthaben sehen und LAN-Coins an andere Spieler überweisen." }),
-        h("a", { class: "btn btn-primary", href: "#/konto", text: "Anmelden" })
-      )
-    );
-  }
-  root.append(sec, h("div", {}, body));
+  root.append(h("section", { class: "panel" }, h("h1", { text: title }), h("p", { class: "lead", text: lead })), h("div", {}, body));
 }
 
 const priceCard = (s) =>
