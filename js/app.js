@@ -4,7 +4,7 @@ import { renderList } from "./list.js";
 import { renderAccount } from "./account.js";
 import { renderAdmin } from "./admin.js";
 import { renderZentrale } from "./zentrale.js";
-import { renderDienste, renderWirtschaft, renderRechner, featureOverview } from "./pages.js";
+import { renderDienste, renderWirtschaft, renderRechner, renderListe, featureOverview } from "./pages.js";
 
 const main = document.getElementById("main");
 const nav = document.getElementById("nav");
@@ -52,14 +52,16 @@ async function route() {
   if (hash.startsWith("#/konto")) name = "konto";
   else if (hash.startsWith("#/zentrale")) name = "zentrale";
   else if (hash.startsWith("#/admin")) name = "admin";
+  else if (hash.startsWith("#/liste/")) name = "liste";
   else for (const [n, href] of TABS) if (n !== "list" && hash.startsWith(href)) name = n;
   drawNav(name);
   const titles = Object.fromEntries(TABS.map(([n, , , t]) => [n, t]));
-  document.title = titles[name] || (name === "konto" ? "Konto – LAN-Coin Wert" : name === "zentrale" ? "Admin-Zentrale – LAN-Coin Wert" : "Verwaltung – LAN-Coin Wert");
+  document.title = titles[name] || (name === "liste" ? "Geteilte Liste – LAN-Coin Wert" : name === "konto" ? "Konto – LAN-Coin Wert" : name === "zentrale" ? "Admin-Zentrale – LAN-Coin Wert" : "Verwaltung – LAN-Coin Wert");
   if (name === "list") await renderList(main);
   else if (name === "dienste") renderDienste(main);
   else if (name === "wirtschaft") renderWirtschaft(main);
   else if (name === "rechner") await renderRechner(main);
+  else if (name === "liste") await renderListe(main, hash.slice(8).replace(/[^a-f0-9]/g, ""));
   else if (name === "konto") {
     cleanup = await renderAccount(main, { onAuthChange: () => { drawNav("konto"); } });
     if (!session.get()) main.append(featureOverview());

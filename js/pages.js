@@ -1,4 +1,4 @@
-import { api } from "./api.js";
+import { api, session } from "./api.js";
 import { HOTELS, GERICHT, WIRTSCHAFT, WIRTSCHAFT_HINWEIS } from "./data.js";
 import { h, clear, fmt, toast } from "./ui.js";
 
@@ -66,13 +66,56 @@ export async function renderRechner(root) {
     const txt = calcRows.map((r) => `${r.menge}× ${r.name} = ${fmt(r.preis * r.menge)} LC`).join("\n") + `\nGesamt: ${fmt(calcRows.reduce((s, r) => s + r.preis * r.menge, 0))} LC`;
     try { await navigator.clipboard.writeText(txt); toast("Liste kopiert."); } catch { toast("Kopieren nicht möglich. Markiere die Liste und kopiere sie von Hand.", "bad"); }
   };
+  const share = async (btn) => {
+    if (!calcRows.length) return toast("Die Liste ist leer.", "bad");
+    btn.disabled = true;
+    try {
+      const r = await api.share(calcRows.map(({ name, preis, menge }) => ({ name, preis, menge })));
+      try { await navigator.clipboard.writeText(r.url); } catch { /* Link steht trotzdem im Chat */ }
+      toast(r.chat ? "Geteilt: Der Link steht jetzt im Minecraft-Chat. Er ist auch kopiert." : "Link erstellt und kopiert. Der Minecraft-Server ist gerade nicht erreichbar, darum steht er nicht im Chat.");
+    } catch (e) {
+      toast(e.message, "bad");
+    }
+    btn.disabled = false;
+  };
+  const shareBox = session.get()
+    ? h("button", { class: "btn btn-primary", type: "button", text: "Im Chat teilen", onclick: (e) => share(e.currentTarget) })
+    : h("p", { class: "hint" }, h("a", { href: "#/konto", text: "Melde dich an" }), ", um die Liste im Minecraft-Chat zu teilen.");
   draw();
   page(root, "Liste erstellen", "Rechne aus, was ein Einkauf in LAN-Coins kostet.", [
     h("section", { class: "panel" },
       h("div", { class: "calc-form" }, h("div", {}, h("label", { for: "calc-item", text: "Item" }), item, dl), h("div", {}, h("label", { for: "calc-qty", text: "Menge" }), qty), h("button", { class: "btn btn-primary", type: "button", text: "Hinzufügen", onclick: add })),
       list, total,
-      h("div", { class: "row" }, h("button", { class: "btn", type: "button", text: "Liste kopieren", onclick: copy }), h("button", { class: "btn", type: "button", text: "Leeren", onclick: () => { calcRows = []; draw(); } }))),
+      h("div", { class: "row" }, h("button", { class: "btn", type: "button", text: "Liste kopieren", onclick: copy }), h("button", { class: "btn", type: "button", text: "Leeren", onclick: () => { calcRows = []; draw(); } }), shareBox)),
   ]);
+}
+
+// Geteilte Liste ansehen (öffentlich)
+export async function renderListe(root, id) {
+  clear(root);
+  root.append(h("div", { class: "loading", text: "Lade Liste …" }));
+  let d;
+  try {
+    d = await api.getShare(id);
+  } catch (e) {
+    clear(root);
+    root.append(h("section", { class: "panel" }, h("h1", { text: "Liste nicht gefunden" }), h("p", { class: "error-text", role: "alert", text: e.message }), h("a", { class: "btn", href: "#/rechner", text: "Eigene Liste erstellen" })));
+    return;
+  }
+  const sum = d.items.reduce((t, i) => t + i.menge * i.preis, 0);
+  const list = h("ul", { class: "calc-list" }, d.items.map((r) => h("li", {}, h("span", { text: `${r.menge}× ${r.name}` }), h("span", { class: "val", text: `${fmt(r.preis * r.menge)} LC` }))));
+  const txt = d.items.map((r) => `${r.menge}× ${r.name} = ${fmt(r.preis * r.menge)} LC`).join("\n") + `\nGesamt: ${fmt(sum)} LC`;
+  clear(root);
+  root.append(
+    h("section", { class: "panel" },
+      h("h1", { text: `Liste von ${d.owner}` }),
+      h("p", { class: "hint", text: `Geteilt am ${new Date(d.created).toLocaleString("de-DE")}. Die Preise sind die vom Zeitpunkt des Teilens.` }),
+      list,
+      h("p", { class: "calc-total", text: `Gesamt: ${fmt(sum)} LC` }),
+      h("div", { class: "row" },
+        h("button", { class: "btn", type: "button", text: "Kopieren", onclick: async () => { try { await navigator.clipboard.writeText(txt); toast("Liste kopiert."); } catch { toast("Kopieren nicht möglich.", "bad"); } } }),
+        h("button", { class: "btn btn-primary", type: "button", text: "In meinen Rechner übernehmen", onclick: () => { calcRows = d.items.map((r) => ({ ...r })); location.hash = "#/rechner"; } })))
+  );
 }
 
 // Übersicht unter dem Login: Was geht mit einem Konto?
