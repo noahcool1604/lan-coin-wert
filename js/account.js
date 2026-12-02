@@ -59,8 +59,8 @@ export async function renderAccount(root, { onAuthChange }) {
         h(
           "ol",
           { class: "steps" },
-          h("li", { text: "Halte im Spiel die Bank-Karte in der Hand und mache einen Rechtsklick. Die Bank-Karte ist ein Papier, das du im Amboss „Bank-Karte“ nennst." }),
-          h("li", { text: "Es öffnet sich ein Fenster mit deinem Code. Der Code kommt auch in den Chat." }),
+          h("li", { text: "Schreibe im Spiel in den Chat: !login (oder gib den Befehl /lan:login ein)." }),
+          h("li", { text: "Du bekommst einen 8-stelligen Code im Chat und als Meldung." }),
           h("li", { text: "Gib hier deinen Namen und den Code ein." })
         ),
         LOGIN_EXTRA_HELP ? h("p", { text: LOGIN_EXTRA_HELP }) : null,
