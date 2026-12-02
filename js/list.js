@@ -1,5 +1,5 @@
 import { api } from "./api.js";
-import { h, clear, fmt, stackText, fmtDate, openDialog, iconId, iconImg, toneOf, firstLetter, showTip, hideTip } from "./ui.js";
+import { h, clear, fmt, fmtDate, openDialog, iconId, toneOf, firstLetter } from "./ui.js";
 
 const state = { items: null, q: "", cat: "", sort: "name-asc", view: "grid", wert: "all" };
 
@@ -34,7 +34,6 @@ function valueLabel(it) {
 }
 
 function openDetail(it) {
-  const id = iconId(it);
   openDialog((close) =>
     h(
       "div",
@@ -42,7 +41,7 @@ function openDetail(it) {
       h(
         "div",
         { class: "detail-head" },
-        h("div", { class: "slot tone-" + toneOf(it), "aria-hidden": "true" }, id ? iconImg(id) : h("span", { class: "letter", text: firstLetter(it.name) })),
+        h("div", { class: "tex big tone-" + toneOf(it), "aria-hidden": "true" }, texNode(it, "ico")),
         h(
           "div",
           {},
@@ -65,79 +64,38 @@ function openDetail(it) {
   );
 }
 
-function slot(it) {
+const CAT_ORDER = ["Blöcke", "Ressourcen", "Essen & Pflanzen", "Werkzeuge", "Kampf & Rüstung", "Redstone", "Sonstiges"];
+
+// Textur: "item_xyz" / "block_xyz" kommen aus den Minecraft-Texturen, alte IDs aus assets/icons.
+function texSrc(it) {
+  const m = /^(item|block)_([a-z0-9_]+)$/.exec(it.icon || "");
+  if (m) return `assets/tex/${m[1]}/${m[2]}.png`;
   const id = iconId(it);
+  return id ? `assets/icons/${id}.png` : "";
+}
+function texNode(it, cls) {
+  const src = texSrc(it);
+  const letter = () => h("span", { class: "letter", "aria-hidden": "true", text: firstLetter(it.name) });
+  if (!src) return letter();
+  const img = h("img", { class: cls, src, alt: "", width: 32, height: 32, loading: "lazy" });
+  img.addEventListener("error", () => img.replaceWith(letter()), { once: true });
+  return img;
+}
+
+function card(it) {
   const open = it.wert === null;
-  const label = `${it.name}, ${valueLabel(it)}`;
   const btn = h(
     "button",
-    { class: "slot tone-" + toneOf(it), type: "button", "aria-label": label, onclick: () => { hideTip(); openDetail(it); } },
-    id ? iconImg(id) : h("span", { class: "letter", "aria-hidden": "true", text: firstLetter(it.name) }),
-    h("span", { class: "stack" + (open ? " open" : "") + (!open && stackText(it.wert).length > 5 ? " long" : ""), "aria-hidden": "true", text: stackText(it.wert) })
+    { class: "card", type: "button", "aria-label": `${it.name}, ${valueLabel(it)}`, onclick: () => openDetail(it) },
+    h("span", { class: "tex tone-" + toneOf(it), "aria-hidden": "true" }, texNode(it, "ico")),
+    h("span", { class: "nm", text: it.name }),
+    h("span", { class: "val" + (open ? " open" : ""), text: open ? "offen" : `${fmt(it.wert)} LC` })
   );
-  const show = () => showTip(btn, { name: it.name, value: it.wert === null ? "Wert offen" : `${fmt(it.wert)} LAN-Coins`, cat: it.kategorie });
-  btn.addEventListener("mouseenter", show);
-  btn.addEventListener("focus", show);
-  btn.addEventListener("mouseleave", hideTip);
-  btn.addEventListener("blur", hideTip);
   return h("li", {}, btn);
 }
 
-function gridView(list) {
-  return h("ul", { class: "slot-grid", "aria-label": "Gegenstände" }, list.map(slot));
-}
-
-function tableView(list, rerender) {
-  const th = (label, key, cls = "") => {
-    const active = state.sort.startsWith(key + "-");
-    const dir = state.sort.endsWith("desc") ? "descending" : "ascending";
-    return h(
-      "th",
-      { scope: "col", class: cls, "aria-sort": active ? dir : "none" },
-      h("button", {
-        type: "button",
-        text: label,
-        onclick: () => {
-          state.sort = active && dir === "ascending" ? key + "-desc" : key + "-asc";
-          rerender(true);
-        },
-      })
-    );
-  };
-  return h(
-    "div",
-    { class: "table-wrap" },
-    h(
-      "table",
-      {},
-      h("caption", { class: "sr", text: "Gegenstände mit LAN-Coin-Wert" }),
-      h("thead", {}, h("tr", {}, th("Gegenstand", "name"), h("th", { scope: "col", class: "hide-sm", text: "Kategorie" }), th("Wert", "wert", "num"), h("th", { scope: "col", class: "hide-sm", text: "Beschreibung" }))),
-      h(
-        "tbody",
-        {},
-        list.map((it) => {
-          const id = iconId(it);
-          return h(
-            "tr",
-            {},
-            h(
-              "td",
-              {},
-              h(
-                "div",
-                { class: "cell-item" },
-                h("span", { class: "mini tone-" + toneOf(it), "aria-hidden": "true" }, id ? iconImg(id, "") : h("span", { class: "letter", text: firstLetter(it.name) })),
-                h("button", { class: "link", type: "button", text: it.name, onclick: () => openDetail(it) })
-              )
-            ),
-            h("td", { class: "hide-sm", text: it.kategorie }),
-            h("td", { class: "num", text: it.wert === null ? "offen" : fmt(it.wert) }),
-            h("td", { class: "hide-sm", text: it.beschreibung })
-          );
-        })
-      )
-    )
-  );
+function cardView(list) {
+  return h("ul", { class: "cards", "aria-label": "Gegenstände" }, list.map(card));
 }
 
 export async function renderList(root) {
@@ -160,13 +118,14 @@ export async function renderList(root) {
     return;
   }
 
-  const cats = [...new Set(state.items.map((i) => i.kategorie).filter(Boolean))].sort(collator.compare);
+  const present = new Set(state.items.map((i) => i.kategorie).filter(Boolean));
+  const cats = [...CAT_ORDER.filter((c) => present.has(c)), ...[...present].filter((c) => !CAT_ORDER.includes(c)).sort(collator.compare)];
   if (state.cat && !cats.includes(state.cat)) state.cat = "";
 
   const results = h("div", { id: "results" });
   const count = h("p", { class: "count", role: "status" });
 
-  function rerender(keepFocus = false) {
+  function rerender() {
     const list = filtered();
     clear(results);
     count.textContent = `${list.length} von ${state.items.length} Einträgen`;
@@ -185,13 +144,12 @@ export async function renderList(root) {
       );
       return;
     }
-    results.append(state.view === "grid" ? gridView(list) : tableView(list, rerender));
-    if (keepFocus) results.querySelector('th[aria-sort="ascending"] button, th[aria-sort="descending"] button')?.focus();
+    results.append(cardView(list));
   }
 
   let timer;
   const search = h("input", {
-    id: "q", type: "search", value: state.q, placeholder: "z. B. Plattenspieler", autocomplete: "off", enterkeyhint: "search",
+    id: "q", type: "search", value: state.q, placeholder: "Item suchen …", autocomplete: "off", enterkeyhint: "search",
     oninput: (e) => { clearTimeout(timer); timer = setTimeout(() => { state.q = e.target.value; rerender(); }, 120); },
   });
   const sort = h(
@@ -201,24 +159,13 @@ export async function renderList(root) {
       h("option", { value: v, selected: state.sort === v, text: t })
     )
   );
-  const viewBtn = (v, t) =>
-    h("button", { class: "chip", type: "button", "aria-pressed": String(state.view === v), text: t, onclick: (e) => {
-      state.view = v;
-      e.currentTarget.parentElement.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === e.currentTarget)));
-      rerender();
-    } });
   const chip = (label, active, onclick) => h("button", { class: "chip", type: "button", "aria-pressed": String(active), text: label, onclick });
 
   const catRow = h("div", { class: "chips", role: "group", "aria-label": "Kategorie" });
-  const wertRow = h("div", { class: "chips", role: "group", "aria-label": "Wert" });
   function drawChips() {
     clear(catRow);
-    catRow.append(chip("Alle Kategorien", state.cat === "", () => { state.cat = ""; drawChips(); rerender(); }));
+    catRow.append(chip("Alle", state.cat === "", () => { state.cat = ""; drawChips(); rerender(); }));
     for (const c of cats) catRow.append(chip(c, state.cat === c, () => { state.cat = state.cat === c ? "" : c; drawChips(); rerender(); }));
-    clear(wertRow);
-    for (const [v, t] of [["all", "Alle Werte"], ["with", "Mit Wert"], ["without", "Wert noch offen"]]) {
-      wertRow.append(chip(t, state.wert === v, () => { state.wert = v; drawChips(); rerender(); }));
-    }
   }
   drawChips();
 
@@ -228,16 +175,14 @@ export async function renderList(root) {
       "section",
       { class: "panel" },
       h("h1", { text: "LAN-Coin Wert" }),
-      h("p", { class: "lead", text: "Hier steht, wie viele LAN-Coins ein Minecraft-Gegenstand auf dem LAN-Server wert ist. Suche einen Gegenstand oder stöbere durch die Liste." }),
+      h("p", { class: "lead", text: "Was ist ein Gegenstand auf dem LAN-Server wert? Preise in LAN-Coins (LC)." }),
       h(
         "div",
         { class: "controls" },
         h("div", {}, h("label", { for: "q", text: "Gegenstand suchen" }), search),
-        h("div", {}, h("label", { for: "sort", text: "Sortieren" }), sort),
-        h("div", { class: "seg", role: "group", "aria-label": "Ansicht" }, viewBtn("grid", "Raster"), viewBtn("table", "Tabelle"))
+        h("div", {}, h("label", { for: "sort", text: "Sortieren" }), sort)
       ),
       catRow,
-      wertRow,
       count
     ),
     h("section", { class: "panel", "aria-label": "Ergebnisse" }, results)
