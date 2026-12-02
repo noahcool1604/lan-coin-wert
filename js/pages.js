@@ -26,7 +26,16 @@ export function renderWirtschaft(root) {
   ]);
 }
 
-let calcRows = []; // { name, preis, menge }
+const STORE = "lancoin.rechner";
+const loadRows = () => {
+  try {
+    const a = JSON.parse(localStorage.getItem(STORE) || "[]");
+    return Array.isArray(a) ? a.filter((r) => r && typeof r.name === "string" && Number.isFinite(r.preis) && Number.isInteger(r.menge) && r.menge > 0).slice(0, 200) : [];
+  } catch { return []; }
+};
+let calcRows = loadRows(); // { name, preis, menge, icon? }
+const saveRows = () => { try { localStorage.setItem(STORE, JSON.stringify(calcRows)); } catch { /* ignorieren */ } };
+const stacks = (n) => (n >= 64 ? ` (${Math.floor(n / 64)} × 64${n % 64 ? " + " + (n % 64) : ""})` : "");
 
 export async function renderRechner(root) {
   let entries = [];
@@ -45,7 +54,17 @@ export async function renderRechner(root) {
     if (!calcRows.length) list.append(h("li", { class: "empty", text: "Noch keine Items hinzugefügt." }));
     calcRows.forEach((r, i) => {
       sum += r.preis * r.menge;
-      list.append(h("li", {}, h("span", { text: `${r.menge}× ${r.name}` }), h("span", { class: "val", text: `${fmt(r.preis * r.menge)} LC` }), h("button", { class: "btn btn-small", type: "button", "aria-label": `${r.name} entfernen`, text: "Entfernen", onclick: () => { calcRows.splice(i, 1); draw(); } })));
+      const step = (d) => { r.menge = Math.min(100000, Math.max(1, r.menge + d)); saveRows(); draw(); };
+      list.append(h("li", {},
+        h("span", { class: "mini slot", "aria-hidden": "true" }, texNode({ name: r.name, icon: r.icon }, "ico")),
+        h("span", { class: "rname" }, h("span", { text: r.name }), h("small", { class: "muted", text: `${fmt(r.preis)} LC pro Stück${stacks(r.menge)}` })),
+        h("span", { class: "stepper" },
+          h("button", { class: "btn btn-small", type: "button", "aria-label": `${r.name}: eins weniger`, text: "−", onclick: () => step(-1) }),
+          h("span", { class: "qn", "aria-label": `Menge ${r.menge}`, text: String(r.menge) }),
+          h("button", { class: "btn btn-small", type: "button", "aria-label": `${r.name}: eins mehr`, text: "+", onclick: () => step(1) }),
+          h("button", { class: "btn btn-small", type: "button", "aria-label": `${r.name}: 64 mehr`, text: "+64", onclick: () => step(64) })),
+        h("span", { class: "val", text: `${fmt(r.preis * r.menge)} LC` }),
+        h("button", { class: "btn btn-small", type: "button", "aria-label": `${r.name} entfernen`, text: "Entfernen", onclick: () => { calcRows.splice(i, 1); saveRows(); draw(); } })));
     });
     total.textContent = `Gesamt: ${fmt(sum)} LC`;
   };
@@ -61,7 +80,8 @@ export async function renderRechner(root) {
     const n = Number(qty.value);
     if (!Number.isInteger(n) || n < 1) return toast("Die Menge muss eine ganze Zahl ab 1 sein.", "bad");
     const row = calcRows.find((r) => r.name === e.name);
-    if (row) row.menge += n; else calcRows.push({ name: e.name, preis: e.preis, menge: n });
+    if (row) row.menge = Math.min(100000, row.menge + n); else calcRows.push({ name: e.name, preis: e.preis, menge: n, icon: e.icon });
+    saveRows();
     item.value = ""; qty.value = 1; closePick(); draw(); item.focus();
     toast(`${n}× ${e.name} hinzugefügt.`);
   };
@@ -114,7 +134,7 @@ export async function renderRechner(root) {
     h("section", { class: "panel" },
       h("div", { class: "calc-form" }, h("div", { class: "combo" }, h("label", { for: "calc-item", text: "Item suchen" }), item, pick), h("div", {}, h("label", { for: "calc-qty", text: "Menge" }), qty), h("button", { class: "btn btn-primary", type: "button", text: "Hinzufügen", onclick: add })),
       list, total,
-      h("div", { class: "row" }, h("button", { class: "btn", type: "button", text: "Liste kopieren", onclick: copy }), h("button", { class: "btn", type: "button", text: "Leeren", onclick: () => { calcRows = []; draw(); } }), shareBox)),
+      h("div", { class: "row" }, h("button", { class: "btn", type: "button", text: "Liste kopieren", onclick: copy }), h("button", { class: "btn", type: "button", text: "Leeren", onclick: () => { calcRows = []; saveRows(); draw(); } }), shareBox)),
   ]);
 }
 
@@ -142,7 +162,7 @@ export async function renderListe(root, id) {
       h("p", { class: "calc-total", text: `Gesamt: ${fmt(sum)} LC` }),
       h("div", { class: "row" },
         h("button", { class: "btn", type: "button", text: "Kopieren", onclick: async () => { try { await navigator.clipboard.writeText(txt); toast("Liste kopiert."); } catch { toast("Kopieren nicht möglich.", "bad"); } } }),
-        h("button", { class: "btn btn-primary", type: "button", text: "In meinen Rechner übernehmen", onclick: () => { calcRows = d.items.map((r) => ({ ...r })); location.hash = "#/rechner"; } })))
+        h("button", { class: "btn btn-primary", type: "button", text: "In meinen Rechner übernehmen", onclick: () => { calcRows = d.items.map((r) => ({ ...r })); saveRows(); location.hash = "#/rechner"; } })))
   );
 }
 
