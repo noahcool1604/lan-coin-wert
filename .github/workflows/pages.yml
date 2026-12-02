@@ -34,15 +34,15 @@ jobs:
           cp /tmp/f/node_modules/@fontsource/pixelify-sans/LICENSE assets/fonts/LICENSE-PixelifySans.txt
           cp /tmp/f/node_modules/@fontsource/atkinson-hyperlegible/LICENSE assets/fonts/LICENSE-AtkinsonHyperlegible.txt
           ls assets/fonts
-      - name: Minecraft-Texturen holen (InventivetalentDev/minecraft-assets, Branch 26.3)
+      - name: Inventar-Icons holen (Owen1212055/mc-assets, 256 px, auf 64 px verkleinert)
         run: |
-          git clone --depth 1 --branch 26.3 --filter=blob:none --sparse https://github.com/InventivetalentDev/minecraft-assets.git /tmp/ma
-          git -C /tmp/ma sparse-checkout set assets/minecraft/textures/item assets/minecraft/textures/block
-          mkdir -p assets/tex
-          cp -r /tmp/ma/assets/minecraft/textures/item assets/tex/item
-          cp -r /tmp/ma/assets/minecraft/textures/block assets/tex/block
-          find assets/tex -name '*.mcmeta' -delete
-          find assets/tex -type f | wc -l
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/Owen1212055/mc-assets.git /tmp/mca
+          git -C /tmp/mca sparse-checkout set item-assets
+          mkdir -p assets/tex/item
+          for f in /tmp/mca/item-assets/*.png; do b=$(basename "$f"); cp "$f" "assets/tex/item/${b,,}"; done
+          if command -v mogrify >/dev/null; then mogrify -resize 64x64 assets/tex/item/*.png; fi
+          ls assets/tex/item | wc -l
+          du -sh assets/tex
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
