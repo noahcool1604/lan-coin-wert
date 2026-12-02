@@ -1,7 +1,9 @@
 // Admin-Zentrale: Spieler, Bann, TP, Konten, Scoreboards, Block-Inspektor. Nur für Operatoren (prüft auch das Backend).
 import { API_BASE } from "./config.js";
 import { session } from "./api.js";
-import { h, clear, fmt, fmtDate, toast, openDialog, confirmDialog } from "./ui.js";
+import { h, clear, fmt, fmtDate, toast, openDialog, confirmDialog, loadIconData } from "./ui.js";
+import { texNode } from "./list.js";
+import { spriteFor } from "./fx.js";
 
 async function call(method, path, body) {
   const s = session.get();
@@ -130,13 +132,156 @@ export async function renderZentrale(root, opts = {}) {
 
   const isInsp = (p) => (data.inspectors || []).some((n) => n.toLowerCase() === p.name.toLowerCase());
 
+  const sure = (title, message, confirmText) => confirmDialog({ title, message, confirmText });
+  const DIMS = [["overworld", "Oberwelt"], ["nether", "Nether"], ["the_end", "Ende"]];
+  const dimOf = (d) => (["overworld", "nether", "the_end"].includes(String(d)) ? String(d) : "overworld");
+  const tpAll = () =>
+    formDialog("Alle Online-Spieler teleportieren", [
+      { id: "to", label: "Zu Spieler (leer lassen für Koordinaten)", list: "zn" },
+      { id: "x", label: "x", type: "number" }, { id: "y", label: "y", type: "number" }, { id: "z", label: "z", type: "number" },
+      { id: "dimension", label: "Dimension", options: DIMS },
+    ], "Weiter", async (v) => {
+      if (!(await sure("Wirklich alle teleportieren?", "Alle Spieler, die gerade online sind, werden sofort teleportiert.", "Ja, alle teleportieren"))) throw new Error("Abgebrochen.");
+      await act({ type: "tp", player: "*", to: v.to || undefined, x: v.x, y: v.y, z: v.z, dimension: v.dimension });
+    });
+  const goPlace = (pl) =>
+    formDialog(`Zu „${pl.name}“ teleportieren`, [{ id: "who", label: "Wer? (Spielername, leer lassen = alle Online-Spieler)", list: "zn" }], "Weiter", async (v) => {
+      const all = !v.who;
+      if (!(await sure(all ? "Wirklich alle teleportieren?" : `${v.who} teleportieren?`, all ? `Alle Online-Spieler werden zu „${pl.name}“ teleportiert.` : `${v.who} wird zu „${pl.name}“ teleportiert.`, "Ja, teleportieren"))) throw new Error("Abgebrochen.");
+      await act({ type: "tp", player: all ? "*" : v.who, x: pl.x, y: pl.y, z: pl.z, dimension: dimOf(pl.dimension || pl.dim) });
+    });
+
+  // Orte (eigene Marker der Website) und Marker der TP-Mod (nur lesen, falls das Pack sie sehen kann)
+  let places = null;
+  const loadPlaces = async () => {
+    try { places = await call("GET", "/api/admin/markers"); } catch (e) { places = { markers: [], mod: null, error: e.message }; }
+    if (!dead) draw();
+  };
+  const savePlaces = async (list) => {
+    const r = await call("POST", "/api/admin/markers", { markers: list });
+    places = { ...(places || {}), markers: r.markers };
+    draw();
+  };
+  const addPlace = (pre = {}) =>
+    formDialog("Ort hinzufügen", [
+      { id: "name", label: "Name", value: pre.name || "" },
+      { id: "x", label: "x", type: "number", value: pre.x }, { id: "y", label: "y", type: "number", value: pre.y }, { id: "z", label: "z", type: "number", value: pre.z },
+      { id: "dimension", label: "Dimension", options: DIMS },
+    ], "Speichern", async (v) => {
+      if (!v.name) throw new Error("Der Name fehlt.");
+      if (![v.x, v.y, v.z].every(Number.isFinite)) throw new Error("Gib x, y und z an.");
+      await savePlaces([...(places.markers || []), { name: v.name, x: v.x, y: v.y, z: v.z, dimension: v.dimension }]);
+      toast("Ort gespeichert.");
+    });
+  const delPlace = async (i) => {
+    const pl = places.markers[i];
+    if (!(await sure("Ort löschen", `„${pl.name}“ von der Website entfernen? Im Spiel ändert sich nichts.`, "Löschen"))) return;
+    try { await savePlaces(places.markers.filter((_, k) => k !== i)); toast("Ort gelöscht."); } catch (e) { toast(e.message, "bad"); }
+  };
+
+  // Inventare (nur Spieler, die gerade online sind; die Ender-Kiste kann das Pack nicht lesen)
+  let invActive = false;
+  let invData = {};
+  let lastInvPost = 0;
+  let catById = null;
+  loadIconData().then((c) => { catById = new Map(c.map((x) => [x.id, x.name])); }).catch(() => {});
+  const requestInv = async (names) => {
+    await call("POST", "/api/admin/inv", { names });
+    lastInvPost = Date.now();
+    invActive = true;
+    await refreshInv();
+  };
+  const refreshInv = async () => {
+    if (!invActive) return;
+    try {
+      if (Date.now() - lastInvPost > 30000) { await call("POST", "/api/admin/inv", { names: invNames }); lastInvPost = Date.now(); }
+      invData = (await call("GET", "/api/admin/inv")).inv || {};
+    } catch { /* nächster Versuch */ }
+  };
+  let invNames = ["*"];
+  const invList = (e) => {
+    if (!e) return h("p", { class: "hint", text: "Noch keine Daten. Das dauert einige Sekunden." });
+    if (!e.online) return h("p", { class: "hint", text: "Spieler ist nicht online." });
+    if (!e.items.length) return h("p", { class: "empty", text: "Das Inventar ist leer." });
+    const rows = e.items.slice().sort((a, b) => (typeof a.s === "number" ? 0 : 1) - (typeof b.s === "number" ? 0 : 1) || (a.s > b.s ? 1 : -1));
+    return h("ul", { class: "inv" }, rows.map((i) => {
+      const nm = (catById && catById.get("item_" + i.id)) || i.id.replaceAll("_", " ");
+      const slot = typeof i.s === "number" ? (i.s < 9 ? `Hotbar ${i.s + 1}` : `Slot ${i.s + 1}`) : i.s;
+      let ico = null;
+      try { if (spriteFor("item_" + i.id)) ico = h("span", { class: "mini slot", "aria-hidden": "true" }, texNode({ name: nm, icon: "item_" + i.id }, "ico")); } catch { /* ohne Symbol */ }
+      return h("li", {}, ico, h("span", { text: `${i.n}× ${nm}${i.nm ? ` („${i.nm}“)` : ""}` }), h("small", { class: "muted", text: slot }));
+    }));
+  };
+
+  const playerDialog = (name) => {
+    const find = () => data.players.find((x) => x.name.toLowerCase() === name.toLowerCase()) || { name, balance: 0 };
+    openDialog((close) => {
+      const p = find();
+      const sbRows = (data.scoreboards || []).flatMap((s) => s.scores.filter((e) => e.name.toLowerCase() === name.toLowerCase()).map((e) => ({ obj: s.name, label: s.displayName && s.displayName !== s.name ? s.displayName : s.name, score: e.score })));
+      const invBox = h("div");
+      let timer = null;
+      const drawInv = () => {
+        if (!invBox.isConnected) { clearInterval(timer); return; }
+        clear(invBox);
+        invBox.append(h("h3", { text: "Inventar" }), invList(invData[name.toLowerCase()]), h("p", { class: "hint", text: "Die Ender-Kiste kann das Pack nicht auslesen (Einschränkung von Bedrock). Das Inventar gibt es nur, solange der Spieler online ist." }));
+      };
+      const loadInv = async () => {
+        if (!(await sure("Inventar anzeigen?", `Das Inventar von ${name} wird vom Spielserver abgefragt und hier angezeigt.`, "Ja, anzeigen"))) return;
+        invNames = [name];
+        try { await requestInv([name]); } catch (e) { toast(e.message, "bad"); return; }
+        drawInv();
+        clearInterval(timer);
+        timer = setInterval(async () => { await refreshInv(); drawInv(); }, 5000);
+      };
+      const row = h("div", { class: "row" },
+        btn("Konto ändern", () => konto(name)),
+        p.banned ? btn("Entbannen", () => unban(name)) : p.admin ? null : btn("Bannen", () => banDialog(name), "btn btn-small btn-danger"),
+        p.online ? btn("Teleportieren", () => tp(name)) : null,
+        p.online && !p.admin ? btn("Kicken", () => kick(name)) : null,
+        p.online && (p.admin || isInsp(p)) ? btn("Inspektor geben", () => giveInspector(name)) : null,
+        p.online ? btn("Inventar anzeigen", loadInv) : null);
+      return h("div", { class: "panel", role: "document" },
+        h("h2", { text: name }),
+        h("p", {}, p.online ? h("span", { class: "tag ok", text: "online" }) : h("span", { class: "tag", text: "offline" }), " ", p.admin ? h("span", { class: "tag", text: "OP" }) : null, p.banned ? h("span", { class: "tag bad", text: "gebannt" }) : null),
+        h("p", { text: `Kontostand: ${fmt(p.balance)} LC` }),
+        h("p", { text: `Zuletzt online: ${p.online ? "jetzt" : p.lastSeen ? fmtDate(p.lastSeen) : "unbekannt"}` }),
+        row,
+        h("h3", { text: "Scoreboards" }),
+        sbRows.length ? h("ul", { class: "zlist" }, sbRows.map((r) => h("li", {}, h("div", {}, h("strong", { text: r.label }), h("div", { class: "hint", text: fmt(r.score) })), btn("Ändern", () => score(r.obj, name))))) : h("p", { class: "hint", text: "Keine Einträge in den bekannten Scoreboards." }),
+        invBox,
+        h("div", { class: "row row-end" }, h("button", { class: "btn", type: "button", text: "Schließen", onclick: () => { clearInterval(timer); close(); } })));
+    });
+  };
+
   const views = {
+    orte() {
+      if (!places) { loadPlaces(); return h("p", { class: "loading", text: "Lade …" }); }
+      const own = places.markers || [];
+      const mod = Array.isArray(places.mod) ? places.mod : null;
+      return h("div", {},
+        h("div", { class: "row" }, btn("Ort hinzufügen …", () => addPlace(), "btn btn-primary"), btn("Alle Online-Spieler teleportieren …", tpAll)),
+        h("h3", { text: "Eigene Orte" }),
+        own.length ? h("ul", { class: "zlist" }, own.map((pl, i) => h("li", {}, h("div", {}, h("strong", { text: pl.name }), h("div", { class: "hint", text: `${pl.x} ${pl.y} ${pl.z} (${pl.dimension})` })), h("div", { class: "row" }, btn("Hin …", () => goPlace(pl)), btn("Löschen", () => delPlace(i), "btn btn-small btn-danger"))))) : h("p", { class: "empty", text: "Noch keine Orte. Lege einen an, dann kannst du Spieler dorthin teleportieren." }),
+        h("h3", { text: "Marker der TP-Mod" }),
+        mod ? (mod.length ? h("ul", { class: "zlist" }, mod.map((m) => h("li", {}, h("div", {}, h("strong", { text: m.name }), h("div", { class: "hint", text: `${m.x} ${m.y} ${m.z} (${dimOf(m.dim)})${m.hid ? " · privat" : ""}` })), h("div", { class: "row" }, btn("Hin …", () => goPlace({ name: m.name, x: m.x, y: m.y, z: m.z, dimension: dimOf(m.dim) })), btn("Als Ort übernehmen", () => addPlace({ name: m.name, x: m.x, y: m.y, z: m.z })))))) : h("p", { class: "empty", text: "Die Mod hat keine Marker." })) : h("p", { class: "hint", text: "Die Marker der TP-Mod kann das Pack nicht lesen (Bedrock speichert solche Daten getrennt je Pack). Lege die Orte hier von Hand an, am besten mit „Ort hinzufügen“." }));
+    },
+    inventare() {
+      const online = data.players.filter((p) => p.online);
+      const head = h("div", { class: "row" }, btn("Inventare aller Online-Spieler laden …", async () => {
+        if (!(await sure("Alle Inventare laden?", "Die Inventare aller Spieler, die gerade online sind, werden vom Spielserver abgefragt.", "Ja, alle laden"))) return;
+        invNames = ["*"];
+        try { await requestInv(["*"]); draw(); } catch (e) { toast(e.message, "bad"); }
+      }, "btn btn-primary"));
+      if (!online.length) return h("div", {}, head, h("p", { class: "empty", text: "Gerade ist niemand online." }));
+      return h("div", {}, head, h("p", { class: "hint", text: "Die Ender-Kiste kann das Pack nicht auslesen (Einschränkung von Bedrock)." }),
+        invActive ? h("ul", { class: "zlist" }, online.map((p) => h("li", {}, h("div", {}, h("strong", { text: p.name }), invList(invData[p.name.toLowerCase()]))))) : h("p", { class: "empty", text: "Noch nicht geladen." }));
+    },
     spieler() {
       const list = data.players.filter((p) => !q || p.name.toLowerCase().includes(q.toLowerCase()));
       const search = h("input", { type: "search", placeholder: "Spieler suchen …", value: q, "aria-label": "Spieler suchen", oninput: (e) => { q = e.target.value; draw(); const i = body.querySelector("input[type=search]"); if (i) { i.focus(); i.setSelectionRange(q.length, q.length); } } });
-      return h("div", {}, search, list.length === 0 ? h("p", { class: "empty", text: "Keine Spieler gefunden." }) : h("ul", { class: "zlist" }, list.map((p) =>
+      return h("div", {}, search, h("div", { class: "row" }, btn("Alle Online-Spieler teleportieren …", tpAll)), list.length === 0 ? h("p", { class: "empty", text: "Keine Spieler gefunden." }) : h("ul", { class: "zlist" }, list.map((p) =>
         h("li", {},
-          h("div", { class: "zname" }, h("strong", { text: p.name }), " ", p.online ? h("span", { class: "tag ok", text: "online" }) : null, p.admin ? h("span", { class: "tag", text: "OP" }) : null, p.banned ? h("span", { class: "tag bad", text: p.tagBanned ? "Bann-Tag" : "gebannt" }) : null, isInsp(p) && !p.admin ? h("span", { class: "tag", text: "Inspektor" }) : null, h("div", { class: "hint", text: `${fmt(p.balance)} LC` })),
+          h("div", { class: "zname" }, h("button", { class: "link-btn", type: "button", text: p.name, "aria-label": `${p.name}: Details öffnen`, onclick: () => playerDialog(p.name) }), " ", p.online ? h("span", { class: "tag ok", text: "online" }) : null, p.admin ? h("span", { class: "tag", text: "OP" }) : null, p.banned ? h("span", { class: "tag bad", text: p.tagBanned ? "Bann-Tag" : "gebannt" }) : null, isInsp(p) && !p.admin ? h("span", { class: "tag", text: "Inspektor" }) : null, h("div", { class: "hint", text: `${fmt(p.balance)} LC` })),
           h("div", { class: "row" },
             p.online ? btn("TP", () => tp(p.name)) : null,
             (p.admin || isInsp(p)) ? btn("Inspektor geben", () => giveInspector(p.name)) : null,
@@ -169,7 +314,7 @@ export async function renderZentrale(root, opts = {}) {
         h("ul", { class: "zlist" }, sorted.map((e) => h("li", {}, h("div", {}, h("strong", { text: e.name }), h("div", { class: "hint", text: fmt(e.score) })), btn("Ändern", () => score(sbName, e.name))))));
     },
   };
-  const labels = { spieler: "Spieler", bann: "Bann", aktionen: "Aktionen", scoreboards: "Scoreboards" };
+  const labels = { spieler: "Spieler", orte: "Orte", inventare: "Inventare", bann: "Bann", aktionen: "Aktionen", scoreboards: "Scoreboards" };
 
   function draw() {
     clear(tabs);
@@ -187,6 +332,7 @@ export async function renderZentrale(root, opts = {}) {
       toast(e.message, "bad");
       return;
     }
+    if (invActive) await refreshInv();
     if (!dead) draw();
   }
 
