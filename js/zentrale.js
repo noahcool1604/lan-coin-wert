@@ -1,4 +1,4 @@
-// Admin-Zentrale: Spieler, Bann, TP, Konten, Scoreboards. Nur für Operatoren (prüft auch das Backend).
+// Admin-Zentrale: Spieler, Bann, TP, Konten, Scoreboards, Block-Inspektor. Nur für Operatoren (prüft auch das Backend).
 import { API_BASE } from "./config.js";
 import { session } from "./api.js";
 import { h, clear, fmt, fmtDate, toast, openDialog, confirmDialog } from "./ui.js";
@@ -55,7 +55,7 @@ function formDialog(title, fields, submitText, onSubmit) {
   });
 }
 
-const TYPES = { tp: "Teleport", kick: "Kick", balance: "Konto", score: "Scoreboard" };
+const TYPES = { tp: "Teleport", kick: "Kick", balance: "Konto", score: "Scoreboard", inspector: "Inspektor" };
 const STATUS = { pending: "wartet", done: "ausgeführt", failed: "fehlgeschlagen" };
 
 export async function renderZentrale(root) {
@@ -117,7 +117,18 @@ export async function renderZentrale(root) {
       { id: "value", label: "Wert", type: "number" },
     ], "Ausführen", (v) => act({ type: "score", objective, player: name, mode: v.mode, value: v.value }));
 
+  const allow = async (name, on) => {
+    try {
+      await call("POST", "/api/admin/inspector", { name, allow: on });
+      toast(on ? `${name} darf den Block-Inspektor benutzen.` : `${name} darf den Block-Inspektor nicht mehr benutzen.`);
+      await load();
+    } catch (e) { toast(e.message, "bad"); }
+  };
+  const giveInspector = (name) => act({ type: "inspector", player: name }, "Der Block-Inspektor wird im Spiel ins Inventar gelegt.").catch((e) => toast(e.message, "bad"));
+
   const btn = (text, fn, cls = "btn btn-small") => h("button", { class: cls, type: "button", text, onclick: fn });
+
+  const isInsp = (p) => (data.inspectors || []).some((n) => n.toLowerCase() === p.name.toLowerCase());
 
   const views = {
     spieler() {
@@ -125,9 +136,11 @@ export async function renderZentrale(root) {
       const search = h("input", { type: "search", placeholder: "Spieler suchen …", value: q, "aria-label": "Spieler suchen", oninput: (e) => { q = e.target.value; draw(); const i = body.querySelector("input[type=search]"); if (i) { i.focus(); i.setSelectionRange(q.length, q.length); } } });
       return h("div", {}, search, list.length === 0 ? h("p", { class: "empty", text: "Keine Spieler gefunden." }) : h("ul", { class: "zlist" }, list.map((p) =>
         h("li", {},
-          h("div", { class: "zname" }, h("strong", { text: p.name }), " ", p.online ? h("span", { class: "tag ok", text: "online" }) : null, p.admin ? h("span", { class: "tag", text: "OP" }) : null, p.banned ? h("span", { class: "tag bad", text: p.tagBanned ? "Bann-Tag" : "gebannt" }) : null, h("div", { class: "hint", text: `${fmt(p.balance)} LC` })),
+          h("div", { class: "zname" }, h("strong", { text: p.name }), " ", p.online ? h("span", { class: "tag ok", text: "online" }) : null, p.admin ? h("span", { class: "tag", text: "OP" }) : null, p.banned ? h("span", { class: "tag bad", text: p.tagBanned ? "Bann-Tag" : "gebannt" }) : null, isInsp(p) && !p.admin ? h("span", { class: "tag", text: "Inspektor" }) : null, h("div", { class: "hint", text: `${fmt(p.balance)} LC` })),
           h("div", { class: "row" },
             p.online ? btn("TP", () => tp(p.name)) : null,
+            p.online && (p.admin || isInsp(p)) ? btn("Inspektor geben", () => giveInspector(p.name)) : null,
+            !p.admin ? btn(isInsp(p) ? "Inspektor entziehen" : "Inspektor erlauben", () => allow(p.name, !isInsp(p))) : null,
             p.online && !p.admin ? btn("Kick", () => kick(p.name)) : null,
             btn("Konto", () => konto(p.name)),
             p.banned ? btn("Entbannen", () => unban(p.name)) : p.admin ? null : btn("Bannen", () => banDialog(p.name), "btn btn-small btn-danger"))))));
@@ -135,13 +148,13 @@ export async function renderZentrale(root) {
     bann() {
       const form = h("div", {}, btn("Spieler bannen …", () => formDialog("Spieler bannen", [{ id: "name", label: "Minecraft-Name", list: "zn" }, { id: "reason", label: "Grund (optional)" }], "Bannen", async (v) => { await call("POST", "/api/admin/ban", { name: v.name, reason: v.reason }); toast("Gebannt."); await load(); }), "btn btn-primary"));
       const rows = [...data.bans.map((b) => ({ name: b.name, text: `${b.reason || "kein Grund"} · von ${b.by}, ${fmtDate(b.since)}` })), ...data.players.filter((p) => p.tagBanned && !data.bans.some((b) => b.name.toLowerCase() === p.name.toLowerCase())).map((p) => ({ name: p.name, text: "Bann-Tag im Spiel" }))];
-      return h("div", {}, h("p", { class: "muted", text: "Gebannte bekommen den Tag „Bann“ und werden sofort und immer wieder gekickt. Operatoren kann man nicht bannen." }), form, rows.length === 0 ? h("p", { class: "empty", text: "Niemand ist gebannt." }) : h("ul", { class: "zlist" }, rows.map((r) => h("li", {}, h("div", {}, h("strong", { text: r.name }), h("div", { class: "hint", text: r.text })), btn("Entbannen", () => unban(r.name))))));
+      return h("div", {}, h("p", { class: "muted", text: "Gebannte bekommen den Tag „ban“ und werden sofort und immer wieder gekickt. Operatoren kann man nicht bannen." }), form, rows.length === 0 ? h("p", { class: "empty", text: "Niemand ist gebannt." }) : h("ul", { class: "zlist" }, rows.map((r) => h("li", {}, h("div", {}, h("strong", { text: r.name }), h("div", { class: "hint", text: r.text })), btn("Entbannen", () => unban(r.name))))));
     },
     aktionen() {
       if (!data.actions.length) return h("p", { class: "empty", text: "Noch keine Aktionen." });
       return h("ul", { class: "zlist" }, data.actions.map((a) => {
         const p = a.payload;
-        const detail = a.type === "tp" ? (p.to ? `zu ${p.to}` : `${p.x} ${p.y} ${p.z} (${p.dimension})`) : a.type === "kick" ? p.reason || "" : a.type === "balance" ? `${p.mode === "add" ? "addieren" : "setzen"} ${fmt(p.value)}` : `${p.objective}: ${p.mode === "add" ? "addieren" : "setzen"} ${fmt(p.value)}`;
+        const detail = a.type === "tp" ? (p.to ? `zu ${p.to}` : `${p.x} ${p.y} ${p.z} (${p.dimension})`) : a.type === "kick" ? p.reason || "" : a.type === "inspector" ? "Block-Inspektor geben" : a.type === "balance" ? `${p.mode === "add" ? "addieren" : "setzen"} ${fmt(p.value)}` : `${p.objective}: ${p.mode === "add" ? "addieren" : "setzen"} ${fmt(p.value)}`;
         return h("li", {}, h("div", {}, h("strong", { text: `${TYPES[a.type] || a.type}: ${p.player}` }), h("div", { class: "hint", text: `${detail} · ${a.actor}, ${fmtDate(a.created)}${a.result ? " · " + a.result : ""}` })), h("span", { class: "tag " + (a.status === "done" ? "ok" : a.status === "failed" ? "bad" : ""), text: STATUS[a.status] || a.status }));
       }));
     },
@@ -177,7 +190,7 @@ export async function renderZentrale(root) {
     if (!dead) draw();
   }
 
-  root.append(h("section", { class: "panel" }, h("h1", { text: "Admin-Zentrale" }), h("p", { class: "lead", text: "Spieler verwalten, bannen, teleportieren, Konten und Scoreboards ändern. Aktionen laufen über den Spielserver." }), tabs, status, names), h("section", { class: "panel" }, body));
+  root.append(h("section", { class: "panel" }, h("h1", { text: "Admin-Zentrale" }), h("p", { class: "lead", text: "Spieler verwalten, bannen, teleportieren, Konten und Scoreboards ändern, Block-Inspektor vergeben. Aktionen laufen über den Spielserver." }), tabs, status, names), h("section", { class: "panel" }, body));
   draw();
   await load();
   const timer = setInterval(() => { if (!document.querySelector("dialog[open]")) load(); }, 6000);
