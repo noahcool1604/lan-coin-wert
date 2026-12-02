@@ -21,6 +21,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Namensliste zusammensetzen
+        run: |
+          node -e "const fs=require('fs');const l=['a','b'].flatMap(p=>fs.readFileSync('data/catalog-'+p+'.tsv','utf8').split('\n').filter(Boolean));const o=l.map(x=>{const i=x.indexOf('\t');return{id:x.slice(0,i),name:x.slice(i+1)}});if(o.length!==1139||o.some(e=>!e.id||!e.name)){console.error('Namensliste unvollstaendig: '+o.length);process.exit(1)}fs.writeFileSync('data/catalog.json',JSON.stringify(o));console.log(o.length+' Namen')"
       - name: Schriften holen (OFL, fontsource)
         run: |
           mkdir -p /tmp/f assets/fonts
