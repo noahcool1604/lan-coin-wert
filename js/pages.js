@@ -9,7 +9,7 @@ function page(root, title, lead, body) {
 }
 
 const priceCard = (s) =>
-  h("li", {}, h("div", { class: "svc" }, h("div", {}, h("div", { class: "svc-name", text: s.name }), s.dauer ? h("div", { class: "hint", text: s.dauer }) : null), h("div", { class: "svc-price", text: `${fmt(s.preis)} LC` })));
+  h("li", {}, h("div", { class: "svc" }, h("div", {}, h("div", { class: "svc-name", text: s.name }), s.dauer ? h("div", { class: "hint", text: s.dauer }) : null, s.text ? h("div", { class: "hint", text: s.text }) : null), h("div", { class: "svc-price", text: `${fmt(s.preis)} LC` })));
 
 export function renderDienste(root) {
   page(root, "Dienstleistungen", "Hotels und Gericht auf dem LAN-Server. Preise in LAN-Coins.", [

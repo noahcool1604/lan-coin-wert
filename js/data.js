@@ -5,8 +5,8 @@ export const HOTELS = [
   { name: "Premiumhotel", dauer: "1 Nacht", preis: 30 },
 ];
 export const GERICHT = [
-  { name: "Verhandlung", dauer: "", preis: 40 },
-  { name: "Berufung", dauer: "", preis: 50 },
+  { name: "Verhandlung", dauer: "", preis: 40, text: "Gerichtsverhandlung auf dem Server: Beide Seiten tragen ihren Fall vor, danach wird ein Urteil gesprochen. Die Gebühr zahlst du, um die Verhandlung zu eröffnen." },
+  { name: "Berufung", dauer: "", preis: 50, text: "Wenn du mit dem Urteil nicht einverstanden bist, lässt du den Fall noch einmal von einer höheren Stelle prüfen. Das Urteil kann bestätigt, geändert oder aufgehoben werden." },
 ];
 export const WIRTSCHAFT = [
   { titel: "Empfohlener Tageslohn", wert: "20", einheit: "LC / Tag", text: "Deckt Kapselhotel (8 LC) + Essen (6 LC) + Rest des Tages ab." },
