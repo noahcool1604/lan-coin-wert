@@ -1,4 +1,5 @@
 import { session } from "./api.js";
+import "./fx.js";
 import { h, clear, loadIconData } from "./ui.js";
 import { renderList } from "./list.js";
 import { renderAccount } from "./account.js";
@@ -74,3 +75,8 @@ async function route() {
 window.addEventListener("hashchange", route);
 await loadIconData();
 route();
+
+if ("serviceWorker" in navigator) {
+  const reg = () => navigator.serviceWorker.register("sw.js").catch(() => {});
+  if (document.readyState === "complete") reg(); else addEventListener("load", reg);
+}

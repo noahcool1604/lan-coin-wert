@@ -1,0 +1,30 @@
+/* Bilder laden weich, mehr Bewegung. Alles Bewegte schaltet sich bei "weniger Bewegung" ab. */
+.ico { transition: opacity .22s ease-out, transform .3s cubic-bezier(.2,1.5,.4,1); }
+.ico.wait { opacity: 0; transform: scale(.55); }
+.slot:has(.ico.wait) { background-image: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.28) 50%, transparent 70%); background-size: 220% 100%; }
+.pick-btn { transition: background-color .08s linear, padding-left .12s ease-out; }
+@media (prefers-reduced-motion: no-preference) {
+  .slot:has(.ico.wait) { animation: shimmer 1.1s linear infinite; }
+  @keyframes shimmer { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+  .slot:hover .ico, .slot:focus-visible .ico { transform: scale(1.14) rotate(-5deg); }
+  .detail-head .slot:hover .ico { transform: none; }
+  dialog[open] .detail-head .ico { animation: pop .5s cubic-bezier(.2,1.4,.4,1); }
+  @keyframes pop { from { transform: scale(.2) rotate(-25deg); opacity: 0; } 60% { transform: scale(1.18) rotate(6deg); opacity: 1; } }
+  .big-value img { animation: coinspin .9s ease-out; }
+  @keyframes coinspin { from { transform: rotateY(-540deg) scale(.6); } }
+  .svc-list li, .stats .stat { animation: slotin .35s cubic-bezier(.2,1.3,.4,1) both; animation-delay: calc(var(--i, 0) * 45ms); }
+  .chip:hover { transform: translateY(-2px); }
+  .btn-primary:hover { transform: translateY(-1px); }
+  .calc-list li.rowin { animation: rowin .3s cubic-bezier(.2,1.3,.4,1); }
+  @keyframes rowin { from { opacity: 0; transform: translateX(-24px) scale(.97); } }
+  .calc-list .val.pulse, .calc-total.bump { animation: ping .35s ease-out; }
+  .pick-btn:hover, .pick-btn[aria-selected="true"] { padding-left: 1rem; }
+}
+@media (prefers-reduced-motion: reduce) { .ico { transition: none; } .pick-btn { transition: none; } }
+.svc-list li:nth-child(2), .stats .stat:nth-child(2) { --i: 1; }
+.svc-list li:nth-child(3), .stats .stat:nth-child(3) { --i: 2; }
+.svc-list li:nth-child(4), .stats .stat:nth-child(4) { --i: 3; }
+.svc-list li:nth-child(5), .stats .stat:nth-child(5) { --i: 4; }
+.svc-list li:nth-child(6), .stats .stat:nth-child(6) { --i: 5; }
+.svc-list li:nth-child(7), .stats .stat:nth-child(7) { --i: 6; }
+.svc-list li:nth-child(8), .stats .stat:nth-child(8) { --i: 7; }

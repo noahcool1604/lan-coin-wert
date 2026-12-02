@@ -1,4 +1,5 @@
 import { API_BASE } from "./config.js";
+import { prefetchIcons } from "./fx.js";
 
 const KEY = "lancoin.session";
 
@@ -70,8 +71,27 @@ async function request(method, path, { body, auth = true, headers = {} } = {}) {
   return data;
 }
 
+// Preisliste: Auf der Liste und im Rechner erscheint sofort die letzte Fassung, im Hintergrund kommt die frische.
+const ITEMS_KEY = "lancoin.items";
+const fastRoute = () => ["", "#", "#/", "#/rechner"].includes(location.hash);
+async function loadItems() {
+  let cached = null;
+  if (fastRoute()) { try { cached = localStorage.getItem(ITEMS_KEY); } catch { /* ignorieren */ } }
+  const fresh = request("GET", "/api/items").then((d) => {
+    const j = JSON.stringify(d);
+    try { localStorage.setItem(ITEMS_KEY, j); } catch { /* Speicher voll */ }
+    prefetchIcons(d.items);
+    return { d, j };
+  });
+  if (cached) {
+    fresh.then(({ j }) => { if (j !== cached && fastRoute()) window.dispatchEvent(new HashChangeEvent("hashchange")); }).catch(() => {});
+    try { return JSON.parse(cached); } catch { /* kaputter Cache: auf frische Daten warten */ }
+  }
+  return (await fresh).d;
+}
+
 export const api = {
-  items: () => request("GET", "/api/items"),
+  items: loadItems,
   login: (name, code) => request("POST", "/api/login", { body: { name, code }, auth: false }),
   loginPw: (name, password) => request("POST", "/api/login-pw", { body: { name, password }, auth: false }),
   setPassword: (password) => request("POST", "/api/password", { body: { password } }),
