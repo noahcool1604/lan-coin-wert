@@ -43,6 +43,23 @@ jobs:
           if command -v mogrify >/dev/null; then mogrify -resize 64x64 assets/tex/item/*.png; fi
           ls assets/tex/item | wc -l
           du -sh assets/tex
+      - name: Icon-Atlas bauen (ein Bild statt 1400 Einzelbilder)
+        run: |
+          pip install pillow >/dev/null
+          python3 - <<'PY'
+          import os, json
+          from PIL import Image
+          d = 'assets/tex/item'
+          names = sorted(f[:-4] for f in os.listdir(d) if f.endswith('.png'))
+          T = 48; S = T + 2; C = 40; R = -(-len(names) // C)
+          A = Image.new('RGBA', (C * S, R * S), (0, 0, 0, 0))
+          for i, n in enumerate(names):
+              im = Image.open(d + '/' + n + '.png').convert('RGBA').resize((T, T), Image.LANCZOS)
+              A.paste(im, ((i % C) * S + 1, (i // C) * S + 1))
+          A.save('assets/tex/atlas.webp', 'WEBP', quality=82, method=4)
+          json.dump({'c': C, 's': S, 't': T, 'w': C * S, 'h': R * S, 'n': names}, open('assets/tex/atlas.json', 'w'), separators=(',', ':'))
+          print(len(names), 'Icons,', os.path.getsize('assets/tex/atlas.webp') // 1024, 'KB')
+          PY
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
