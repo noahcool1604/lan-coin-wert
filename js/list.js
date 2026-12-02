@@ -9,14 +9,6 @@ const saveState = () => { try { sessionStorage.setItem(SAVE, JSON.stringify({ q:
 const plain = (s) => String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const collator = new Intl.Collator("de", { sensitivity: "base", numeric: true });
 
-// Server-eigene Items: Das Icon ist nur ein Platzhalter, eine Minecraft-ID gibt es dafür nicht.
-const CUSTOM = new Set(["Chicken Wing", "Lava-Spawner", "Wasser-Spawner", "Ominöses Banner", "Rickroll CD", "Seelenfeuer", "TP Item", "Verschlossene Truhe", "Zahnrad"]);
-function mcId(it) {
-  if (CUSTOM.has(it.name)) return "";
-  const m = /^(?:item|block)_([a-z0-9_]+)$/.exec(it.icon || "");
-  return m ? "minecraft:" + m[1] : "";
-}
-
 function filtered() {
   const q = plain(state.q.trim());
   let list = state.items.filter((it) => {
@@ -38,6 +30,14 @@ function filtered() {
     return collator.compare(a.name, b.name) * sign;
   });
   return list;
+}
+
+// Items, die es nur als Block, Sonderform oder Server-Item gibt: Das Icon ist ein Platzhalter, eine passende Minecraft-ID gibt es nicht.
+const CUSTOM = new Set(["Ominöses Banner", "Seelenfeuer", "TP Item", "Verschlossene Truhe"]);
+function mcId(it) {
+  if (CUSTOM.has(it.name)) return "";
+  const m = /^(?:item|block)_([a-z0-9_]+)$/.exec(it.icon || "");
+  return m ? "minecraft:" + m[1] : "";
 }
 
 async function copy(text, btn) {
@@ -94,7 +94,7 @@ function openDetail(it) {
       ),
       mcId(it)
         ? h("p", { class: "hint", text: "Die Item-ID ist aus dem Icon abgeleitet. Bei seltenen Items kann sie abweichen." })
-        : CUSTOM.has(it.name) ? h("p", { class: "hint", text: "Server-Item: Das Icon ist nur ein Platzhalter, es gibt keine Minecraft-ID dafür." }) : null,
+        : CUSTOM.has(it.name) ? h("p", { class: "hint", text: "Sonderitem: Das Icon ist nur ein Platzhalter, eine einfache Minecraft-ID gibt es dafür nicht." }) : null,
       h("div", { class: "row row-end" }, h("button", { class: "btn btn-primary", type: "button", text: "Schließen", onclick: close }))
     )
   );
@@ -109,7 +109,7 @@ function texSrc(it) {
   const id = iconId(it);
   return id ? `assets/icons/${id}.png` : "";
 }
-function texNode(it, cls) {
+export function texNode(it, cls) {
   const src = texSrc(it);
   const letter = () => h("span", { class: "letter", "aria-hidden": "true", text: firstLetter(it.name) });
   if (!src) return letter();
@@ -184,7 +184,7 @@ export async function renderList(root) {
           "div",
           { class: "empty" },
           h("p", { text: "Nichts gefunden. Probiere einen anderen Suchbegriff oder entferne einen Filter." }),
-          h("button", { class: "btn", type: "button", text: "Filter zurücksetzen", onclick: () => { state.q = ""; state.cat = ""; state.wert = "all"; saveState(); renderList(root); } })
+          h("button", { class: "btn", type: "button", text: "Filter zurücksetzen", onclick: () => { state.q = ""; state.cat = ""; state.wert = "all"; renderList(root); } })
         )
       );
       return;
@@ -213,7 +213,7 @@ export async function renderList(root) {
 
   let timer;
   const search = h("input", {
-    id: "q", type: "search", value: state.q, placeholder: "Item suchen … (Taste / )", autocomplete: "off", enterkeyhint: "search",
+    id: "q", type: "search", value: state.q, placeholder: "Item suchen …", autocomplete: "off", enterkeyhint: "search",
     oninput: (e) => { clearTimeout(timer); timer = setTimeout(() => { state.q = e.target.value; saveState(); rerender(); }, 120); },
   });
   const sort = h(
@@ -239,6 +239,7 @@ export async function renderList(root) {
     else if (e.key === "Escape" && document.activeElement === search && search.value) { search.value = ""; state.q = ""; saveState(); rerender(); }
   };
   document.addEventListener("keydown", keys);
+  search.placeholder = "Item suchen … (Taste / )";
 
   clear(root);
   root.append(
