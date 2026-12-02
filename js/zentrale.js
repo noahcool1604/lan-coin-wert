@@ -243,7 +243,7 @@ export async function renderZentrale(root, opts = {}) {
     const state = live
       ? h("p", { class: "hint", text: e ? "Live vom Spielserver. Ein Klick auf ein Item löscht es nach Rückfrage." : "Wird geladen …" })
       : h("p", { class: "hint", text: e ? `Spieler ist offline. Letzter bekannter Stand: ${fmtDate(new Date(e.at).toISOString())}. Löschen geht nur bei Online-Spielern.` : "Spieler ist offline." });
-    return h("div", { class: "invblock" }, state, invGrid(e, name, live), h("p", { class: "hint", text: "Ender-Kiste: Bedrock stellt sie Packs nicht zur Verfügung, deshalb kann sie hier nicht angezeigt werden." }));
+    return h("div", { class: "invblock" }, state, e || !live ? invGrid(e, name, live) : null, h("p", { class: "hint", text: "Ender-Kiste: Bedrock stellt sie Packs nicht zur Verfügung, deshalb kann sie hier nicht angezeigt werden." }));
   };
 
   const playerDialog = (name) => {
@@ -259,7 +259,7 @@ export async function renderZentrale(root, opts = {}) {
         clear(invBox);
         invBox.append(h("h3", { text: "Inventar" }), invBlock(name));
       };
-      drawInv();
+      invBox.append(h("h3", { text: "Inventar" }), invBlock(name));
       timer = setInterval(async () => { await refreshInv(); drawInv(); }, 4000);
       const row = h("div", { class: "row" },
         btn("Konto ändern", () => konto(name)),
@@ -294,9 +294,9 @@ export async function renderZentrale(root, opts = {}) {
     inventare() {
       const all = data.players;
       if (!all.length) return h("p", { class: "empty", text: "Noch keine Spieler bekannt." });
-      if (!invSel || !all.some((p) => p.name === invSel)) { invSel = (all.find((p) => p.online) || all[0]).name; ensureInv(invSel); }
+      if (!invSel || !all.some((p) => p.name === invSel)) { invSel = (all.find((p) => p.online) || all[0]).name; ensureInv(invSel).then(() => { if (root.isConnected) draw(); }); }
       const pick = h("div", { class: "invpick", role: "group", "aria-label": "Spieler wählen" }, all.slice().sort((x, y) => (y.online - x.online) || x.name.localeCompare(y.name)).map((p) =>
-        h("button", { class: "chip", type: "button", "aria-pressed": String(p.name === invSel), text: p.name + (p.online ? " · online" : ""), onclick: async () => { invSel = p.name; await ensureInv(p.name); draw(); } })));
+        h("button", { class: "chip", type: "button", "aria-pressed": String(p.name === invSel), text: p.name + (p.online ? " · online" : ""), onclick: async () => { invSel = p.name; draw(); await ensureInv(p.name); if (root.isConnected) draw(); } })));
       const allBtn = btn("Alle Online-Spieler neu laden …", async () => {
         if (!(await sure("Alle Inventare laden?", "Die Inventare aller Spieler, die gerade online sind, werden vom Spielserver abgefragt.", "Ja, alle laden"))) return;
         invNames = ["*"];
