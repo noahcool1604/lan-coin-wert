@@ -57,6 +57,9 @@ function formDialog(title, fields, submitText, onSubmit) {
   });
 }
 
+const DURS = [["0", "Dauerhaft"], ["1", "1 Stunde"], ["6", "6 Stunden"], ["12", "12 Stunden"], ["24", "1 Tag"], ["72", "3 Tage"], ["168", "7 Tage"], ["336", "14 Tage"], ["720", "30 Tage"]];
+const DUR_FIELDS = [{ id: "dauer", label: "Dauer (danach wird der Bann automatisch aufgehoben)", options: DURS }, { id: "eigen", label: "Oder eigene Dauer in Stunden (optional)", type: "number", placeholder: "z. B. 48" }];
+const banHours = (v) => (Number.isFinite(v.eigen) && v.eigen > 0 ? v.eigen : Number(v.dauer) || 0);
 const TYPES = { tp: "Teleport", kick: "Kick", balance: "Konto", score: "Scoreboard", inspector: "Inspektor", invdelete: "Item löschen" };
 const STATUS = { pending: "wartet", done: "ausgeführt", failed: "fehlgeschlagen" };
 
@@ -92,9 +95,10 @@ export async function renderZentrale(root, opts = {}) {
     await load();
   };
   const banDialog = (name) =>
-    formDialog(`${name} bannen`, [{ id: "reason", label: "Grund (optional)" }], "Bannen", async (v) => {
-      await call("POST", "/api/admin/ban", { name, reason: v.reason });
-      toast(`${name} ist gebannt und wird gekickt, sobald er online ist.`);
+    formDialog(`${name} bannen`, [{ id: "reason", label: "Grund (optional)" }, ...DUR_FIELDS], "Bannen", async (v) => {
+      const hours = banHours(v);
+      await call("POST", "/api/admin/ban", { name, reason: v.reason, hours });
+      toast(`${name} ist ${hours ? "für " + hours + " Std. " : ""}gebannt und wird gekickt, sobald er online ist.`);
       await load();
     });
   const unban = async (name) => {
@@ -319,8 +323,8 @@ export async function renderZentrale(root, opts = {}) {
             p.banned ? btn("Entbannen", () => unban(p.name)) : p.admin ? null : btn("Bannen", () => banDialog(p.name), "btn btn-small btn-danger"))))));
     },
     bann() {
-      const form = h("div", {}, btn("Spieler bannen …", () => formDialog("Spieler bannen", [{ id: "name", label: "Minecraft-Name", list: "zn" }, { id: "reason", label: "Grund (optional)" }], "Bannen", async (v) => { await call("POST", "/api/admin/ban", { name: v.name, reason: v.reason }); toast("Gebannt."); await load(); }), "btn btn-primary"));
-      const rows = [...data.bans.map((b) => ({ name: b.name, text: `${b.reason || "kein Grund"} · von ${b.by}, ${fmtDate(b.since)}` })), ...data.players.filter((p) => p.tagBanned && !data.bans.some((b) => b.name.toLowerCase() === p.name.toLowerCase())).map((p) => ({ name: p.name, text: "Bann-Tag im Spiel" }))];
+      const form = h("div", {}, btn("Spieler bannen …", () => formDialog("Spieler bannen", [{ id: "name", label: "Minecraft-Name", list: "zn" }, { id: "reason", label: "Grund (optional)" }, ...DUR_FIELDS], "Bannen", async (v) => { await call("POST", "/api/admin/ban", { name: v.name, reason: v.reason, hours: banHours(v) }); toast("Gebannt."); await load(); }), "btn btn-primary"));
+      const rows = [...data.bans.map((b) => ({ name: b.name, text: `${b.reason || "kein Grund"} · von ${b.by}, ${fmtDate(b.since)} · ${b.until ? "bis " + fmtDate(b.until) : "dauerhaft"}` })), ...data.players.filter((p) => p.tagBanned && !data.bans.some((b) => b.name.toLowerCase() === p.name.toLowerCase())).map((p) => ({ name: p.name, text: "Bann-Tag im Spiel" }))];
       return h("div", {}, h("p", { class: "muted", text: "Gebannte bekommen den Tag „ban“ und werden sofort und immer wieder gekickt. Operatoren kann man nicht bannen." }), form, rows.length === 0 ? h("p", { class: "empty", text: "Niemand ist gebannt." }) : h("ul", { class: "zlist" }, rows.map((r) => h("li", {}, h("div", {}, h("strong", { text: r.name }), h("div", { class: "hint", text: r.text })), btn("Entbannen", () => unban(r.name))))));
     },
     aktionen() {
