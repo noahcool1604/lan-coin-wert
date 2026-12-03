@@ -42,3 +42,24 @@ dialog:has(.player-view) { max-width: min(72rem, 96vw); }
 .cell .letter { position: absolute; inset: 0; display: grid; place-items: center; font: 700 1.4rem var(--pixel); color: #fff; text-shadow: 2px 2px 0 rgba(21, 27, 45, .45); }
 .cell .cnt { position: absolute; right: 3px; bottom: 1px; font: 700 .95rem var(--pixel); color: #fff; text-shadow: 2px 2px 0 #3f3f3f; }
 @media (max-width: 40rem) { .invgrid { grid-template-columns: repeat(9, minmax(0, 1fr)); } .cell { width: 100%; height: auto; aspect-ratio: 1; } }
+
+.dots { position: absolute; left: 5px; bottom: 5px; display: flex; gap: 2px; pointer-events: none; }
+.dots i { width: 9px; height: 9px; border: 2px solid #11131c; box-sizing: border-box; display: block; }
+.dot { display: inline-block; width: .8rem; height: .8rem; border: 2px solid #11131c; box-sizing: border-box; vertical-align: -1px; }
+.itemrow { display: flex; align-items: center; gap: .6rem; min-width: 0; }
+.itemshops h3 { margin: 1rem 0 .25rem; }
+.shopcard { display: grid; grid-template-columns: auto 1fr; gap: .15rem .6rem; align-items: center; width: 100%; text-align: left; padding: .6rem .8rem; background: var(--slot); border: 0; cursor: pointer; box-shadow: inset 3px 3px 0 var(--slot-dark), inset -3px -3px 0 #f4f5f9; font: inherit; color: inherit; }
+.shopcard:hover, .shopcard:focus-visible { background: #a6abbb; }
+.shopcard .shopname { font-weight: 700; }
+.shopcard .hint, .shopcard .tags { grid-column: 2; }
+.shoplist { display: grid; gap: 6px; }
+.shophead { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
+.shophead h2 { margin: 0; }
+.shophead input[type=color] { width: 2.6rem; height: 2.2rem; padding: 0; border: 3px solid var(--slot-dark); background: none; cursor: pointer; }
+.shoppanel h3 { margin: 1.1rem 0 .3rem; }
+.stockedit { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.numin { width: 6rem; }
+.numin.wide { width: 9rem; }
+.mini-slot { width: 2.6rem; height: 2.6rem; flex: none; aspect-ratio: auto; cursor: default; }
+.mini-slot .ico { position: absolute; inset: 14%; width: 72%; height: 72%; display: block; }
+.pickres { margin-top: .4rem; }

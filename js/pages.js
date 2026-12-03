@@ -1,4 +1,5 @@
 import { freeRooms } from "./status.js";
+import { courtButton } from "./shops.js";
 import { api, session } from "./api.js";
 import { HOTELS, GERICHT, WIRTSCHAFT, WIRTSCHAFT_HINWEIS } from "./data.js";
 import { h, clear, fmt, toast } from "./ui.js";
@@ -16,7 +17,7 @@ const priceCard = (s) =>
 export function renderDienste(root) {
   page(root, "Dienstleistungen", "Hotels und Gericht auf dem LAN-Server. Preise in LAN-Coins.", [
     h("section", { class: "panel" }, h("h2", { text: "Hotels" }), h("ul", { class: "svc-list" }, HOTELS.map(priceCard))),
-    h("section", { class: "panel" }, h("h2", { text: "Gericht" }), h("ul", { class: "svc-list" }, GERICHT.map(priceCard))),
+    h("section", { class: "panel" }, h("h2", { text: "Gericht" }), h("ul", { class: "svc-list" }, GERICHT.map((s) => { const li = priceCard(s); li.querySelector(".svc > div").append(h("div", { class: "row" }, courtButton(s.name === "Berufung" ? "berufung" : "verhandlung", `${s.name} buchen`))); return li; })), h("p", { class: "hint", text: "Gebucht wird direkt hier. Die Admins im Spiel bekommen eine Nachricht im Chat und melden sich bei dir." })),
   ]);
   const upd = () => {
     if (!root.isConnected) return document.removeEventListener("lc-status", upd);

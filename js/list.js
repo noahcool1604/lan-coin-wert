@@ -1,6 +1,7 @@
 import { api } from "./api.js";
 import { h, clear, fmt, fmtDate, openDialog, iconId, toneOf, firstLetter, stackText, showTip, hideTip } from "./ui.js";
 import { spriteFor } from "./fx.js";
+import { addDots, itemShops, loadShops } from "./shops.js";
 
 const SAVE = "lancoin.filter";
 const state = { items: null, q: "", cat: "", sort: "name-asc", view: "grid", wert: "all" };
@@ -93,6 +94,7 @@ function openDetail(it) {
         h("dt", { text: "Interne ID" }),
         h("dd", { class: "muted" }, h("code", { text: it.id }))
       ),
+      itemShops(it),
       mcId(it)
         ? h("p", { class: "hint", text: "Die Item-ID ist aus dem Icon abgeleitet. Bei seltenen Items kann sie abweichen." })
         : CUSTOM.has(it.name) ? h("p", { class: "hint", text: "Sonderitem: Das Icon ist nur ein Platzhalter, eine einfache Minecraft-ID gibt es dafür nicht." }) : null,
@@ -133,6 +135,8 @@ function slot(it) {
     texNode(it, "ico"),
     h("span", { class: "stack" + (open ? " open" : "") + (!open && stackText(it.wert).length > 5 ? " long" : ""), "aria-hidden": "true", text: stackText(it.wert) })
   );
+  btn.dataset.item = it.id;
+  addDots(btn, it.id);
   const show = () => showTip(btn, { name: it.name, value: open ? "Wert offen" : `${fmt(it.wert)} LAN-Coins`, cat: it.kategorie });
   btn.addEventListener("mouseenter", show);
   btn.addEventListener("focus", show);
@@ -267,4 +271,5 @@ export async function renderList(root) {
     h("section", { class: "panel", "aria-label": "Ergebnisse" }, results)
   );
   rerender();
+  loadShops(true).then(() => { for (const b of results.querySelectorAll("[data-item]")) addDots(b, b.dataset.item); }).catch(() => {});
 }

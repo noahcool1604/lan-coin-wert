@@ -4,6 +4,7 @@ import { h, clear, loadIconData } from "./ui.js";
 import { renderList } from "./list.js";
 import { renderAccount } from "./account.js";
 import { renderAdminHub } from "./adminhub.js";
+import { renderLaeden } from "./shops.js";
 import { startStatus } from "./status.js";
 import { renderDienste, renderWirtschaft, renderRechner, renderListe, featureOverview } from "./pages.js";
 
@@ -18,6 +19,7 @@ const TABS = [
   ["dienste", "#/dienste", "Dienste", "Dienste – LAN-Coin Wert"],
   ["wirtschaft", "#/wirtschaft", "Wirtschaft", "Wirtschaft – LAN-Coin Wert"],
   ["rechner", "#/rechner", "Rechner", "Rechner – LAN-Coin Wert"],
+  ["laeden", "#/laeden", "Läden", "Läden – LAN-Coin Wert"],
 ];
 
 function currentUser() {
@@ -62,6 +64,7 @@ async function route() {
   else if (name === "dienste") renderDienste(main);
   else if (name === "wirtschaft") renderWirtschaft(main);
   else if (name === "rechner") await renderRechner(main);
+  else if (name === "laeden") await renderLaeden(main, hash.split("/")[2] || "");
   else if (name === "liste") await renderListe(main, hash.slice(8).replace(/[^a-f0-9]/g, ""));
   else if (name === "konto") {
     cleanup = await renderAccount(main, { onAuthChange: () => { drawNav("konto"); } });

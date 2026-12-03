@@ -1,0 +1,303 @@
+// Läden: Verzeichnis, Bestand und Kauf, Verwaltung durch Besitzer und Admins, Gericht-Buchung.
+import { api, session } from "./api.js";
+import { h, clear, fmt, fmtDate, toast, openDialog, confirmDialog, loadIconData } from "./ui.js";
+import { texNode } from "./list.js";
+import { formDialog } from "./zentrale.js";
+
+const call = (method, path, body) => api.call(method, path, body);
+
+// ---------------------------------------------------------------- öffentliche Ladendaten
+let data = null;
+let loading = null;
+let idx = null;
+export function loadShops(force = false) {
+  if (data && !force) return Promise.resolve(data);
+  if (!loading || force) {
+    loading = api.call("GET", "/api/shops", undefined, false)
+      .then((d) => { data = d; idx = null; loading = null; return d; })
+      .catch((e) => { loading = null; throw e; });
+  }
+  return loading;
+}
+export function stockFor(itemId) {
+  if (!data) return [];
+  if (!idx) {
+    idx = new Map();
+    const sh = new Map(data.shops.map((s) => [s.id, s]));
+    for (const r of data.stock) {
+      const s = sh.get(r.shop);
+      if (!s) continue;
+      if (!idx.has(r.item)) idx.set(r.item, []);
+      idx.get(r.item).push({ ...r, s });
+    }
+  }
+  return idx.get(itemId) || [];
+}
+
+// Kleine Punkte unten links auf dem Item in der Farbe der Läden, die es vorrätig haben.
+export function addDots(btn, itemId) {
+  const old = btn.querySelector(".dots");
+  if (old) old.remove();
+  const list = stockFor(itemId);
+  if (!list.length) return;
+  const box = h("span", { class: "dots", "aria-hidden": "true" });
+  list.slice(0, 4).forEach((e) => {
+    const d = h("i");
+    d.style.background = e.s.color;
+    box.append(d);
+  });
+  btn.append(box);
+  btn.setAttribute("aria-label", `${btn.getAttribute("aria-label") || ""}, in ${list.length} ${list.length === 1 ? "Laden" : "Läden"} vorrätig`);
+}
+
+const dot = (color) => {
+  const d = h("i", { class: "dot", "aria-hidden": "true" });
+  d.style.background = color;
+  return d;
+};
+const MODE = { delivery: "Lieferung", pickup: "Abholung" };
+const STATUS = { waiting: "Zahlung läuft", paid: "Offen", done: "Erledigt", refunded: "Erstattet", failed: "Zahlung fehlgeschlagen" };
+
+// ---------------------------------------------------------------- Kaufen
+export function buyDialog(shop, it, entry) {
+  if (!session.get()) {
+    toast("Melde dich an, um online zu kaufen.", "bad");
+    location.hash = "#/konto";
+    return;
+  }
+  openDialog((close) => {
+    const qty = h("input", { id: "buy-qty", type: "number", min: "1", max: String(entry.qty), step: "1", value: "1", inputmode: "numeric" });
+    const modes = [["delivery", shop.deliver], ["pickup", shop.pickup]].filter(([, ok]) => ok).map(([m]) => m);
+    let mode = modes[0];
+    const total = h("p", { class: "calc-total" });
+    const err = h("p", { class: "error-text", role: "alert" });
+    const upd = () => { const n = Math.max(1, Math.floor(Number(qty.value) || 1)); total.textContent = `Gesamt: ${fmt(n * entry.price)} LC`; };
+    qty.addEventListener("input", upd);
+    upd();
+    const radios = h("div", { class: "chips", role: "radiogroup", "aria-label": "Übergabe" }, modes.map((m) =>
+      h("label", { class: "chip" }, h("input", { type: "radio", name: "mode", value: m, checked: m === mode, onchange: () => { mode = m; } }), " " + MODE[m])));
+    const go = h("button", { class: "btn btn-primary", type: "button", text: "Jetzt kaufen" });
+    go.addEventListener("click", async () => {
+      err.textContent = "";
+      const n = Math.floor(Number(qty.value));
+      if (!(n >= 1)) { err.textContent = "Bitte eine Menge von mindestens 1 eingeben."; return; }
+      go.disabled = true;
+      try {
+        await call("POST", `/api/shop/${shop.id}/buy`, { item: it.id, qty: n, mode });
+        toast(`Gekauft: ${n}× ${it.name} bei ${shop.name}. Der Laden meldet sich bei dir.`);
+        close();
+        loadShops(true).catch(() => {});
+      } catch (e) { err.textContent = e.message; go.disabled = false; }
+    });
+    return h("div", { class: "panel", role: "document" },
+      h("h2", { text: `${it.name} kaufen` }),
+      h("p", { class: "muted" }, dot(shop.color), ` ${shop.name} · ${fmt(entry.price)} LC pro Stück · ${fmt(entry.qty)} auf Lager`),
+      h("div", { class: "field" }, h("label", { for: "buy-qty", text: "Menge" }), qty),
+      h("div", { class: "field" }, h("span", { class: "label", text: "Übergabe" }), radios),
+      total,
+      h("p", { class: "hint", text: "Das Geld geht sofort an das Ladenkonto. Der Besitzer bekommt eine Meldung im Spiel und übergibt dir die Ware. Bei Problemen kann er die Bestellung stornieren, dann bekommst du das Geld zurück." }),
+      err,
+      h("div", { class: "row row-end" }, h("button", { class: "btn", type: "button", text: "Abbrechen", onclick: close }), go));
+  });
+}
+
+// Im Item-Fenster: Welche Läden haben es auf Lager?
+export function itemShops(it) {
+  const box = h("div", { class: "itemshops" });
+  const draw = () => {
+    clear(box);
+    const list = stockFor(it.id);
+    if (!list.length) return;
+    box.append(h("h3", { text: "Verfügbar in Läden" }), h("ul", { class: "zlist" }, list.map((e) => {
+      const canBuy = e.s.online && e.price;
+      return h("li", {}, h("div", {}, h("strong", {}, dot(e.s.color), " " + e.s.name), h("div", { class: "hint", text: `${fmt(e.qty)} auf Lager${e.price ? ` · ${fmt(e.price)} LC pro Stück` : ""}${e.s.online ? "" : " · nur im Laden"}` })),
+        canBuy ? h("button", { class: "btn btn-small btn-primary", type: "button", text: "Kaufen", onclick: () => buyDialog(e.s, it, e) }) : null);
+    })));
+  };
+  draw();
+  loadShops().then(draw).catch(() => {});
+  return box;
+}
+
+// ---------------------------------------------------------------- Verzeichnis
+function shopTags(s) {
+  return [s.online ? h("span", { class: "tag ok", text: "Onlineshop" }) : null, s.deliver ? h("span", { class: "tag", text: "Lieferung" }) : null, s.pickup ? h("span", { class: "tag", text: "Abholung" }) : null];
+}
+
+function stockDialog(s, byId) {
+  const rows = data.stock.filter((r) => r.shop === s.id).map((r) => ({ ...r, it: byId.get(r.item) })).filter((r) => r.it).sort((a, b) => a.it.name.localeCompare(b.it.name, "de"));
+  openDialog((close) => h("div", { class: "panel", role: "document" },
+    h("h2", {}, dot(s.color), " " + s.name),
+    h("p", { class: "muted", text: `Besitzer: ${s.owner}` }), h("p", {}, shopTags(s)),
+    rows.length ? h("ul", { class: "zlist" }, rows.map((r) => h("li", {},
+      h("div", { class: "itemrow" }, h("div", { class: "slot mini-slot", "aria-hidden": "true" }, texNode(r.it, "ico")), h("div", {}, h("strong", { text: r.it.name }), h("div", { class: "hint", text: `${fmt(r.qty)} auf Lager${r.price ? ` · ${fmt(r.price)} LC` : ""}` }))),
+      s.online && r.price ? h("button", { class: "btn btn-small btn-primary", type: "button", text: "Kaufen", onclick: () => buyDialog(s, r.it, r) }) : null))) : h("p", { class: "empty", text: "Dieser Laden hat gerade nichts auf Lager." }),
+    h("div", { class: "row row-end" }, h("button", { class: "btn", type: "button", text: "Schließen", onclick: close }))));
+}
+
+export async function renderLaeden(root, sub = "") {
+  clear(root);
+  root.append(h("div", { class: "loading", text: "Lade Läden …" }));
+  const logged = !!session.get();
+  const tabs = h("div", { class: "chips", role: "navigation", "aria-label": "Läden" },
+    [["", "Alle Läden"], ["mein", "Mein Laden"], ["kaeufe", "Meine Käufe"]].filter(([k]) => logged || !k).map(([k, t]) => h("a", { class: "chip", href: "#/laeden" + (k ? "/" + k : ""), text: t, "aria-pressed": String(sub === k), "aria-current": sub === k ? "page" : undefined })));
+  const head = h("section", { class: "panel" }, h("h1", { text: "Läden" }), h("p", { class: "lead", text: "Läden auf dem LAN-Server. Ein Punkt in der Ladenfarbe zeigt in der Preisliste, wo ein Item vorrätig ist." }), tabs);
+  const body = h("div");
+  try {
+    if (sub === "mein" && logged) await manageView(body);
+    else if (sub === "kaeufe" && logged) await boughtView(body);
+    else await directoryView(body);
+  } catch (e) {
+    body.append(h("section", { class: "panel" }, h("p", { class: "error-text", role: "alert", text: e.message })));
+  }
+  clear(root);
+  root.append(head, body);
+}
+
+async function directoryView(body) {
+  const [d, items] = await Promise.all([loadShops(true), api.items()]);
+  const byId = new Map(items.items.map((i) => [i.id, i]));
+  if (!d.shops.length) { body.append(h("section", { class: "panel" }, h("p", { class: "empty", text: "Es gibt noch keine Läden. Admins können Läden anlegen." }))); return; }
+  body.append(h("section", { class: "panel" }, h("ul", { class: "zlist shoplist" }, d.shops.map((s) => {
+    const n = d.stock.filter((r) => r.shop === s.id).length;
+    return h("li", {}, h("button", { class: "shopcard", type: "button", onclick: () => stockDialog(s, byId) },
+      dot(s.color), h("span", { class: "shopname", text: s.name }), h("span", { class: "hint", text: `Besitzer ${s.owner} · ${n} ${n === 1 ? "Item" : "Items"} auf Lager` }), h("span", { class: "tags" }, shopTags(s))));
+  }))));
+}
+
+async function boughtView(body) {
+  const m = await call("GET", "/api/shop/mine");
+  body.append(h("section", { class: "panel" }, h("h2", { text: "Meine Käufe" }), m.bought.length ? h("ul", { class: "zlist" }, m.bought.map((o) =>
+    h("li", {}, h("div", {}, h("strong", { text: `${o.qty}× ${o.item_name}` }), h("div", { class: "hint", text: `${o.shop_name} · ${fmt(o.total)} LC · ${MODE[o.mode]} · ${fmtDate(o.created_at)}` })), h("span", { class: "tag " + (o.status === "done" ? "ok" : o.status === "failed" || o.status === "refunded" ? "bad" : ""), text: STATUS[o.status] || o.status })))) : h("p", { class: "empty", text: "Du hast noch nichts online gekauft." })));
+}
+
+// ---------------------------------------------------------------- Verwaltung (Besitzer, Mitbesitzer, Admins)
+async function manageView(body) {
+  const items = (await api.items()).items;
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const paint = async () => {
+    const m = await call("GET", "/api/shop/mine");
+    clear(body);
+    if (!m.shops.length) { body.append(h("section", { class: "panel" }, h("p", { class: "empty", text: "Du gehörst zu keinem Laden. Admins können dich als Besitzer oder Mitbesitzer eintragen." }))); return; }
+    m.shops.forEach((s) => body.append(shopPanel(s, m.cfg, items, byId, paint)));
+  };
+  await paint();
+}
+
+function shopPanel(s, cfg, items, byId, paint) {
+  const act = async (fn, okMsg) => { try { await fn(); if (okMsg) toast(okMsg); await paint(); } catch (e) { toast(e.message, "bad"); } };
+  const url = (p) => `/api/shop/${s.id}/${p}`;
+  const color = h("input", { type: "color", value: s.color, "aria-label": "Ladenfarbe" });
+  color.addEventListener("change", () => act(() => call("POST", url("update"), { color: color.value }), "Farbe gespeichert."));
+  const head = h("div", { class: "shophead" }, color, h("h2", { text: s.name }), h("span", { class: "hint", text: `Konto „${s.account}“: ${fmt(s.balance)} LC` }));
+
+  const own = [];
+  if (s.isOwner) {
+    const chk = (label, key) => { const c = h("input", { type: "checkbox", checked: s[key] }); c.addEventListener("change", () => act(() => call("POST", url("update"), { [key]: c.checked }), "Gespeichert.")); return h("label", { class: "chip" }, c, " " + label); };
+    own.push(
+      h("div", { class: "chips", role: "group", "aria-label": "Übergabe" }, chk("Lieferung", "deliver"), chk("Abholung", "pickup")),
+      h("div", { class: "row" },
+        h("button", { class: "btn btn-small" + (s.online ? "" : " btn-primary"), type: "button", text: s.online ? "Onlineshop abschalten" : "Onlineshop aktivieren", onclick: () => act(() => call("POST", url("update"), { online: !s.online }), s.online ? "Onlineshop ist aus." : "Onlineshop ist an.") }),
+        h("button", { class: "btn btn-small", type: "button", text: "Geld auszahlen …", onclick: () => payoutDialog(s, act, url) })),
+      h("p", { class: "hint", text: `Onlineshop: ${cfg.fee} LC Gebühr pro Tag vom Ladenkonto. Ist das Konto leer, schaltet er sich von selbst ab. Auszahlung auf dein Konto mit ${s.taxEff} % Steuer an die Bank.` }),
+      h("div", {}, h("strong", { text: "Mitbesitzer: " }), s.members.length ? s.members.map((n) => h("span", { class: "tag" }, n + " ", h("button", { class: "link-btn", type: "button", "aria-label": `${n} entfernen`, text: "×", onclick: () => act(() => call("POST", url("members"), { name: n, remove: true })) }))) : h("span", { class: "muted", text: "keine" }), " ",
+        h("button", { class: "btn btn-small", type: "button", text: "Mitbesitzer hinzufügen …", onclick: () => formDialog("Mitbesitzer hinzufügen", [{ id: "name", label: "Minecraft-Name" }], "Hinzufügen", async (v) => { await call("POST", url("members"), { name: v.name }); toast("Hinzugefügt."); await paint(); }) })));
+  }
+
+  const stock = h("ul", { class: "zlist" });
+  s.stock.slice().sort((a, b) => (byId.get(a.item)?.name || "").localeCompare(byId.get(b.item)?.name || "", "de")).forEach((r) => {
+    const it = byId.get(r.item);
+    if (!it) return;
+    const q = h("input", { type: "number", min: "0", step: "1", value: String(r.qty), "aria-label": `Bestand ${it.name}`, class: "numin" });
+    const p = h("input", { type: "number", min: "1", step: "1", value: r.price ?? "", placeholder: "kein Kauf", "aria-label": `Preis ${it.name}`, class: "numin wide" });
+    stock.append(h("li", {}, h("div", { class: "itemrow" }, h("div", { class: "slot mini-slot", "aria-hidden": "true" }, texNode(it, "ico")), h("strong", { text: it.name })),
+      h("div", { class: "stockedit" }, h("label", {}, "Bestand ", q), h("label", {}, "Preis (LC) ", p),
+        h("button", { class: "btn btn-small", type: "button", text: "Speichern", onclick: () => act(() => call("POST", url("stock"), { item: r.item, qty: Math.floor(Number(q.value)), price: p.value === "" ? null : Number(p.value) }), "Gespeichert.") }),
+        h("button", { class: "btn btn-small btn-danger", type: "button", text: "Entfernen", onclick: async () => { if (await confirmDialog({ title: "Eintrag entfernen?", message: `${it.name} aus dem Laden entfernen?`, confirmText: "Entfernen", danger: true })) act(() => call("POST", url("stock"), { item: r.item, remove: true })); } }))));
+  });
+
+  const search = h("input", { type: "search", placeholder: "Item hinzufügen: Name eingeben …", "aria-label": "Item hinzufügen", autocomplete: "off" });
+  const results = h("ul", { class: "zlist pickres" });
+  const plain = (x) => String(x).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  search.addEventListener("input", () => {
+    clear(results);
+    const q = plain(search.value.trim());
+    if (q.length < 2) return;
+    items.filter((i) => plain(i.name).includes(q) && !s.stock.some((r) => r.item === i.id)).slice(0, 8).forEach((i) => results.append(h("li", {},
+      h("div", { class: "itemrow" }, h("div", { class: "slot mini-slot", "aria-hidden": "true" }, texNode(i, "ico")), h("strong", { text: i.name })),
+      h("button", { class: "btn btn-small", type: "button", text: "Hinzufügen", onclick: () => act(() => call("POST", url("stock"), { item: i.id, qty: 1, price: null }), `${i.name} hinzugefügt. Trage jetzt Bestand und Preis ein.`) }))));
+  });
+
+  const open = s.orders.filter((o) => o.status === "paid" || o.status === "waiting");
+  const orders = h("div", {}, h("h3", { text: `Bestellungen${open.length ? ` (${open.length} offen)` : ""}` }), s.orders.length ? h("ul", { class: "zlist" }, s.orders.map((o) =>
+    h("li", {}, h("div", {}, h("strong", { text: `${o.qty}× ${o.item_name} für ${o.buyer_name}` }), h("div", { class: "hint", text: `${fmt(o.total)} LC · ${MODE[o.mode]} · ${fmtDate(o.created_at)}` })),
+      h("div", { class: "row" }, h("span", { class: "tag " + (o.status === "done" ? "ok" : o.status === "failed" || o.status === "refunded" ? "bad" : ""), text: STATUS[o.status] || o.status }),
+        o.status === "paid" ? [
+          h("button", { class: "btn btn-small btn-primary", type: "button", text: o.mode === "delivery" ? "Geliefert" : "Abgeholt", onclick: () => act(() => call("POST", `/api/shop/${s.id}/order/${o.id}`, { action: "done" }), "Als erledigt markiert.") }),
+          h("button", { class: "btn btn-small btn-danger", type: "button", text: "Stornieren", onclick: async () => { if (await confirmDialog({ title: "Bestellung stornieren?", message: `${fmt(o.total)} LC gehen vom Ladenkonto zurück an ${o.buyer_name}.`, confirmText: "Stornieren und erstatten", danger: true })) act(() => call("POST", `/api/shop/${s.id}/order/${o.id}`, { action: "refund" }), "Erstattung läuft."); } })] : null)))) : h("p", { class: "empty", text: "Noch keine Online-Bestellungen." }));
+
+  return h("section", { class: "panel shoppanel" }, head, ...own, h("h3", { text: "Bestand" }), stock.children.length ? stock : h("p", { class: "empty", text: "Noch nichts im Bestand." }), search, results, orders);
+}
+
+function payoutDialog(s, act, url) {
+  openDialog((close) => {
+    const amount = h("input", { id: "po-amount", type: "number", min: "1", step: "1", inputmode: "numeric", max: String(Math.max(1, s.free)) });
+    const info = h("p", { class: "hint" });
+    const upd = () => { const a = Math.floor(Number(amount.value) || 0); const tax = Math.floor(a * s.taxEff / 100); info.textContent = a > 0 ? `Du bekommst ${fmt(a - tax)} LC, ${fmt(tax)} LC (${s.taxEff} %) gehen als Steuer an die Bank.` : `Steuer: ${s.taxEff} %. Frei auf dem Ladenkonto: ${fmt(s.free)} LC.`; };
+    amount.addEventListener("input", upd); upd();
+    const err = h("p", { class: "error-text", role: "alert" });
+    const go = h("button", { class: "btn btn-primary", type: "button", text: "Auszahlen" });
+    go.addEventListener("click", async () => {
+      err.textContent = ""; go.disabled = true;
+      try { await call("POST", url("payout"), { amount: Math.floor(Number(amount.value)) }); toast("Auszahlung läuft. Das Geld ist gleich auf deinem Konto."); close(); await act(async () => {}); }
+      catch (e) { err.textContent = e.message; go.disabled = false; }
+    });
+    return h("div", { class: "panel", role: "document" }, h("h2", { text: "Geld auszahlen" }), h("p", { class: "muted", text: `Vom Ladenkonto „${s.account}“ auf dein privates Konto.` }),
+      h("div", { class: "field" }, h("label", { for: "po-amount", text: "Betrag in LC" }), amount), info, err, h("div", { class: "row row-end" }, h("button", { class: "btn", type: "button", text: "Abbrechen", onclick: close }), go));
+  });
+}
+
+// ---------------------------------------------------------------- Admin: Läden und Gericht
+export async function renderAdminShops(root) {
+  const paint = async () => {
+    const d = await call("GET", "/api/admin/shops");
+    clear(root);
+    const reload = async () => { try { await paint(); } catch (e) { toast(e.message, "bad"); } };
+    const settings = h("section", { class: "panel" }, h("h2", { text: "Einstellungen für alle Läden" }),
+      h("p", { class: "muted", text: `Standard-Steuer ${d.cfg.tax} % bei Auszahlungen · Onlineshop-Gebühr ${d.cfg.fee} LC pro Tag · Bankkonto „${d.cfg.bank}“` }),
+      h("button", { class: "btn", type: "button", text: "Einstellungen ändern …", onclick: () => formDialog("Einstellungen", [
+        { id: "tax", label: "Standard-Steuer bei Auszahlung in % (0 bis 90)", type: "number", value: d.cfg.tax },
+        { id: "fee", label: "Onlineshop-Gebühr in LC pro Tag", type: "number", value: d.cfg.fee },
+        { id: "bank", label: "Name des Bankkontos (bekommt Steuern und Gebühren)", value: d.cfg.bank }], "Speichern", async (v) => { await call("POST", "/api/admin/shopcfg", { tax: v.tax, fee: v.fee, bank: v.bank }); toast("Gespeichert."); await reload(); }) }));
+    const create = h("button", { class: "btn btn-primary", type: "button", text: "Laden anlegen …", onclick: () => formDialog("Laden anlegen", [
+      { id: "name", label: "Name des Ladens" }, { id: "color", label: "Farbe", type: "color", value: "#f4a62a" }, { id: "owner", label: "Besitzer (Minecraft-Name)" },
+      { id: "account", label: "Bestehendes Konto (leer lassen = neues Konto mit dem Ladennamen)" }], "Anlegen", async (v) => { await call("POST", "/api/admin/shops", { name: v.name, color: v.color, owner: v.owner, account: v.account }); toast("Laden angelegt. Das Konto wird beim nächsten Abgleich im Spiel erstellt."); await reload(); }) });
+    const list = d.shops.length ? h("ul", { class: "zlist" }, d.shops.map((s) => h("li", {},
+      h("div", {}, h("strong", {}, dot(s.color), " " + s.name), h("div", { class: "hint", text: `Besitzer ${s.owner}${s.members.length ? ` · Mitbesitzer ${s.members.join(", ")}` : ""} · Konto „${s.account}“ ${fmt(s.balance)} LC · Steuer ${s.tax == null ? d.cfg.tax + " % (Standard)" : s.tax + " %"}` }), h("div", {}, shopTags(s))),
+      h("div", { class: "row" },
+        h("button", { class: "btn btn-small", type: "button", text: "Steuer …", onclick: () => formDialog(`Steuer für ${s.name}`, [{ id: "tax", label: "Steuer in % (leer = Standard)", type: "number", value: s.tax == null ? "" : s.tax }], "Speichern", async (v) => { await call("PUT", `/api/admin/shops/${s.id}`, { tax: Number.isNaN(v.tax) ? null : v.tax }); toast("Gespeichert."); await reload(); }) }),
+        h("button", { class: "btn btn-small", type: "button", text: "Besitzer …", onclick: () => formDialog(`Besitzer von ${s.name}`, [{ id: "owner", label: "Neuer Besitzer", value: s.owner }], "Speichern", async (v) => { await call("PUT", `/api/admin/shops/${s.id}`, { owner: v.owner }); toast("Gespeichert."); await reload(); }) }),
+        h("button", { class: "btn btn-small", type: "button", text: "Umbenennen …", onclick: () => formDialog("Laden umbenennen", [{ id: "name", label: "Name", value: s.name }], "Speichern", async (v) => { await call("PUT", `/api/admin/shops/${s.id}`, { name: v.name }); toast("Gespeichert."); await reload(); }) }),
+        h("button", { class: "btn btn-small btn-danger", type: "button", text: "Löschen", onclick: async () => { if (await confirmDialog({ title: "Laden löschen?", message: `„${s.name}“ mit allem Bestand löschen? Das Ladenkonto bleibt in der Bank bestehen.`, confirmText: "Löschen", danger: true })) { try { await call("DELETE", `/api/admin/shops/${s.id}`); toast("Gelöscht."); await reload(); } catch (e) { toast(e.message, "bad"); } } } })))))
+      : h("p", { class: "empty", text: "Noch keine Läden." });
+    const shops = h("section", { class: "panel" }, h("h2", { text: "Läden" }), h("p", { class: "muted" }, "Bestand, Farbe, Mitbesitzer und Bestellungen bearbeitest du unter ", h("a", { href: "#/laeden/mein", text: "Läden → Mein Laden" }), ". Als Admin siehst du dort alle Läden."), create, list);
+    const open = d.court.filter((c) => c.status === "open");
+    const court = h("section", { class: "panel" }, h("h2", { text: `Gericht${open.length ? ` (${open.length} offen)` : ""}` }), d.court.length ? h("ul", { class: "zlist" }, d.court.map((c) => h("li", {},
+      h("div", {}, h("strong", { text: `${c.kind === "berufung" ? "Berufung" : "Verhandlung"}: ${c.player_name}` }), h("div", { class: "hint", text: `${c.note} · ${fmtDate(c.created_at)}${c.handled_by ? " · bearbeitet von " + c.handled_by : ""}` })),
+      c.status === "open" ? h("button", { class: "btn btn-small btn-primary", type: "button", text: "Erledigt", onclick: async () => { try { await call("POST", `/api/admin/court/${c.id}`, {}); await reload(); } catch (e) { toast(e.message, "bad"); } } }) : h("span", { class: "tag ok", text: "erledigt" })))) : h("p", { class: "empty", text: "Noch keine Buchungen." }));
+    root.append(settings, shops, court);
+  };
+  await paint();
+}
+
+// ---------------------------------------------------------------- Gericht buchen
+export function courtButton(kind, label) {
+  return h("button", { class: "btn btn-small btn-primary", type: "button", text: label, onclick: () => {
+    if (!session.get()) { toast("Melde dich an, um zu buchen.", "bad"); location.hash = "#/konto"; return; }
+    formDialog(label, [{ id: "note", label: "Worum geht es? (Namen, Fall, gewünschter Termin)" }], "Buchen", async (v) => {
+      if (!v.note) throw new Error("Bitte kurz beschreiben, worum es geht.");
+      await call("POST", "/api/court", { kind, note: v.note });
+      toast("Gebucht. Die Admins im Spiel wurden benachrichtigt und melden sich bei dir.");
+    });
+  } });
+}

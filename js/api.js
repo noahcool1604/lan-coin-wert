@@ -92,6 +92,7 @@ async function loadItems() {
 
 export const api = {
   items: loadItems,
+  call: (method, path, body, auth = true) => request(method, path, { body, auth }),
   login: (name, code) => request("POST", "/api/login", { body: { name, code }, auth: false }),
   loginPw: (name, password) => request("POST", "/api/login-pw", { body: { name, password }, auth: false }),
   setPassword: (password) => request("POST", "/api/password", { body: { password } }),
