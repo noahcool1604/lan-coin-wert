@@ -9,6 +9,8 @@
 .mc-clock:empty, .mc-hotel:empty { display: none; }
 
 .room-free:empty { display: none; }
+.room-free { display: inline-block; margin-top: .35rem; padding: .15rem .55rem; font-weight: 700; color: #0d3b1d; background: #b9f0c6; border: 2px solid #2f9e4f; }
+.room-free.full { color: #5a1010; background: #f6c1c1; border-color: #c0392b; }
 .pick .custom { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding: .5rem; }
 .pick .custom-price { width: 9rem; }
 

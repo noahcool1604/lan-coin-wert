@@ -23,6 +23,7 @@ export function renderDienste(root) {
     for (const el of root.querySelectorAll("[data-room]")) {
       const n = freeRooms(el.getAttribute("data-room"));
       el.textContent = n === null ? "" : n > 0 ? `Noch ${n} Zimmer frei` : "Ausgebucht";
+      el.classList.toggle("full", n === 0);
     }
   };
   document.addEventListener("lc-status", upd);

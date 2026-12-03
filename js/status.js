@@ -19,19 +19,6 @@ function mcClock() {
   return { text: String(hours).padStart(2, "0") + ":" + String(minutes).padStart(2, "0"), day, night };
 }
 
-function drawHotel() {
-  clear(els.hotel);
-  const mc = st && st.mc;
-  const rows = st && st.online && mc && Array.isArray(mc.hotel) ? mc.hotel.filter((e) => e.t !== "Player") : [];
-  if (!rows.length) return;
-  if (rows.length === 1) {
-    els.hotel.append("Freie Hotelzimmer: ", h("strong", { text: String(rows[0].s) }));
-  } else {
-    els.hotel.append("Hotelzimmer: ");
-    rows.forEach((e, i) => els.hotel.append(i ? " · " : "", e.n + " ", h("strong", { text: String(e.s) })));
-  }
-}
-
 function drawClock() {
   const c = mcClock();
   els.clock.textContent = c ? (c.night ? "🌙 " : "☀️ ") + c.text + (c.day != null ? " · Tag " + c.day : "") : "";
@@ -43,7 +30,6 @@ function draw() {
   els.srv.className = "mc-dot " + (known && st.online ? "on" : "off");
   els.srvText.textContent = !known ? "" : st.online ? "Server online" : "Server nicht erreichbar";
   drawClock();
-  drawHotel();
 }
 
 async function poll() {
@@ -66,23 +52,24 @@ export function startStatus() {
     srv: h("span", { class: "mc-dot off", "aria-hidden": "true" }),
     srvText: h("span", { class: "mc-srv" }),
     clock: h("span", { class: "mc-clock", title: "Minecraft-Uhrzeit" }),
-    hotel: h("span", { class: "mc-hotel" }),
   };
-  bar.append(h("span", { class: "mc-item" }, els.srv, els.srvText), els.clock, els.hotel);
+  bar.append(h("span", { class: "mc-item" }, els.srv, els.srvText), els.clock);
   poll();
   setInterval(poll, 15000);
   setInterval(drawClock, 1000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
 }
 
-// Freie Zimmer je Hotelart (Scoreboard-Eintrag -> Hotelname auf der Dienste-Seite)
-const ROOM_KEYS = [["kapsel", ["capsel", "kapsel", "capsule"]], ["normal", ["basic", "normal"]], ["premium", ["premium"]]];
+// Freie Zimmer je Hotelart (Scoreboard-Eintrag -> Hotelname auf der Dienste-Seite). Nur dort wird die Zahl angezeigt.
+const ROOM_KEYS = [["kapsel", ["capsel", "kapsel", "capsule", "kapsul"]], ["normal", ["basic", "normal", "standard"]], ["premium", ["premium"]]];
+const clean = (v) => String(v).replace(/§./g, "").toLowerCase().trim();
 export function freeRooms(serviceName) {
   const mc = st && st.online && st.mc;
   if (!mc || !Array.isArray(mc.hotel)) return null;
-  const svc = String(serviceName).toLowerCase();
+  const svc = clean(serviceName);
   const hit = ROOM_KEYS.find(([k]) => svc.includes(k));
   if (!hit) return null;
-  const e = mc.hotel.find((r) => r.t !== "Player" && hit[1].some((w) => String(r.n).toLowerCase().includes(w)));
-  return e ? e.s : null;
+  const list = mc.hotel.filter((r) => r.t !== "Player" && hit[1].some((w) => clean(r.n).includes(w)));
+  if (!list.length) return null;
+  return Number(list[list.length - 1].s);
 }
