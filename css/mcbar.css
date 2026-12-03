@@ -68,3 +68,5 @@ dialog:has(.player-view) { max-width: min(72rem, 96vw); }
 .notif { display: flex; justify-content: space-between; gap: .8rem; align-items: center; }
 .notif.unread { box-shadow: inset 5px 0 0 #f4a62a; padding-left: .9rem; }
 .notif-text { margin: .15rem 0; }
+
+.auditlist .audit-text { margin: .2rem 0; overflow-wrap: anywhere; }
