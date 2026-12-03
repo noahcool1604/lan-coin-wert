@@ -285,7 +285,16 @@ export async function renderAdminShops(root) {
     const open = d.court.filter((c) => c.status === "open");
     const court = h("section", { class: "panel" }, h("h2", { text: `Gericht${open.length ? ` (${open.length} offen)` : ""}` }), d.court.length ? h("ul", { class: "zlist" }, d.court.map((c) => h("li", {},
       h("div", {}, h("strong", { text: `${c.kind === "berufung" ? "Berufung" : "Verhandlung"}: ${c.player_name}` }), h("div", { class: "hint", text: `${c.note} · ${fmtDate(c.created_at)}${c.handled_by ? " · bearbeitet von " + c.handled_by : ""}` })),
-      c.status === "open" ? h("button", { class: "btn btn-small btn-primary", type: "button", text: "Erledigt", onclick: async () => { try { await call("POST", `/api/admin/court/${c.id}`, {}); await reload(); } catch (e) { toast(e.message, "bad"); } } }) : h("span", { class: "tag ok", text: "erledigt" })))) : h("p", { class: "empty", text: "Noch keine Buchungen." }));
+      h("div", { class: "row" },
+        c.status === "open" ? h("button", { class: "btn btn-small btn-primary", type: "button", text: "Erledigt", onclick: async () => { try { await call("POST", `/api/admin/court/${c.id}`, {}); await reload(); } catch (e) { toast(e.message, "bad"); } } }) : h("span", { class: "tag ok", text: "erledigt" }),
+        h("button", { class: "btn btn-small btn-danger", type: "button", text: "Löschen", onclick: async () => {
+          if (!(await confirmDialog({ title: "Buchung löschen?", message: `${c.kind === "berufung" ? "Berufung" : "Verhandlung"} von ${c.player_name} endgültig löschen?`, confirmText: "Löschen", danger: true }))) return;
+          try { await call("DELETE", `/api/admin/court/${c.id}`); toast("Gelöscht."); await reload(); } catch (e) { toast(e.message, "bad"); }
+        } }))))) : h("p", { class: "empty", text: "Noch keine Buchungen." }),
+      d.court.some((c) => c.status !== "open") ? h("button", { class: "btn btn-small btn-danger", type: "button", text: "Alle erledigten löschen", onclick: async () => {
+        if (!(await confirmDialog({ title: "Erledigte löschen?", message: "Alle erledigten Buchungen endgültig löschen? Offene bleiben.", confirmText: "Löschen", danger: true }))) return;
+        try { await call("DELETE", "/api/admin/court"); toast("Gelöscht."); await reload(); } catch (e) { toast(e.message, "bad"); }
+      } }) : null);
     root.append(settings, shops, court);
   };
   await paint();
