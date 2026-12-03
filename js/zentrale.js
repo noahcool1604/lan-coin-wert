@@ -5,6 +5,10 @@ import { h, clear, fmt, fmtDate, toast, openDialog, confirmDialog, loadIconData 
 import { texNode } from "./list.js";
 import { spriteFor } from "./fx.js";
 
+// Bedrock nennt manche Items anders als die Symbol-Sammlung (Java-Namen). Hier die Übersetzung.
+const BEDROCK_ALIAS = {"noteblock":"note_block","golden_rail":"powered_rail","web":"cobweb","deadbush":"dead_bush","mob_spawner":"spawner","end_bricks":"end_stone_bricks","brick_block":"bricks","waterlily":"lily_pad","slime":"slime_block","red_nether_brick":"red_nether_bricks","magma":"magma_block","quartz_ore":"nether_quartz_ore","melon_block":"melon","stonecutter_block":"stonecutter","frame":"item_frame","glow_frame":"glow_item_frame","lit_pumpkin":"jack_o_lantern","trapdoor":"oak_trapdoor","fence_gate":"oak_fence_gate","fence":"oak_fence","wooden_button":"oak_button","wooden_pressure_plate":"oak_pressure_plate","wooden_door":"oak_door","chest_boat":"oak_chest_boat","boat":"oak_boat","empty_map":"map","netherbrick":"nether_brick","grass_path":"dirt_path","hardened_clay":"terracotta","snow_layer":"snow","sweet_berry_bush":"sweet_berries","silver_glazed_terracotta":"light_gray_glazed_terracotta","daylight_detector_inverted":"daylight_detector","lit_furnace":"furnace","lit_blast_furnace":"blast_furnace","lit_smoker":"smoker","lit_redstone_ore":"redstone_ore","lit_deepslate_redstone_ore":"deepslate_redstone_ore","lit_redstone_lamp":"redstone_lamp","unlit_redstone_torch":"redstone_torch","redstone_wire":"redstone","unpowered_repeater":"repeater","powered_repeater":"repeater","unpowered_comparator":"comparator","powered_comparator":"comparator","trip_wire":"string","carrots":"carrot","potatoes":"potato","cocoa":"cocoa_beans","pumpkin_stem":"pumpkin_seeds","melon_stem":"melon_seeds","stonebrick":"stone_bricks","zombie_pigman_spawn_egg":"zombified_piglin_spawn_egg","torchflower_crop":"torchflower_seeds","pitcher_crop":"pitcher_pod","frog_spawn":"frogspawn","end_brick_stairs":"end_stone_brick_stairs","prismarine_bricks_stairs":"prismarine_brick_stairs","bamboo_sapling":"bamboo","small_dripleaf_block":"small_dripleaf","azalea_leaves_flowered":"flowering_azalea_leaves","waxed_copper":"waxed_copper_block","dirt_with_roots":"rooted_dirt","cave_vines":"glow_berries","lodestone_compass":"compass","bed":"red_bed","powder_snow":"powder_snow_bucket","undyed_shulker_box":"shulker_box","end_portal":"end_portal_frame","chemistry_table":"crafting_table"};
+const canon = (id) => BEDROCK_ALIAS[id] || id;
+
 async function call(method, path, body) {
   const s = session.get();
   if (!s) throw Object.assign(new Error("Bitte neu anmelden."), { status: 401 });
@@ -216,7 +220,7 @@ export async function renderZentrale(root, opts = {}) {
     } catch (e) { toast(e.message, "bad"); }
   };
   const ARMOR = ["Kopf", "Brust", "Beine", "Füße"];
-  const itemName = (i) => (catById && catById.get("item_" + i.id)) || i.id.replaceAll("_", " ");
+  const itemName = (i) => (catById && catById.get("item_" + canon(i.id))) || i.id.replaceAll("_", " ");
   const slotLabel = (k) => (typeof k === "number" ? (k < 9 ? `Hotbar ${k + 1}` : `Inventar ${k - 8}`) : k);
   const invGrid = (e, name, live) => {
     if (!e) return h("p", { class: "hint", text: "Noch kein Stand vorhanden. Er wird gespeichert, sobald der Spieler online war und das Inventar abgefragt oder beim Verlassen gesichert wurde." });
@@ -231,7 +235,7 @@ export async function renderZentrale(root, opts = {}) {
       const b = h("button", { class: "cell" + (i ? "" : " empty"), type: "button", disabled: !i || !live, title: i ? `${i.n}× ${itemName(i)}${i.nm ? ` („${i.nm}“)` : ""} · ${label}${live ? " · Klick zum Löschen" : ""}` : label, "aria-label": i ? `${i.n}× ${itemName(i)}, ${label}` : `${label}, leer`, onclick: () => i && del(key, i) });
       if (i) {
         let ico = null;
-        try { if (spriteFor("item_" + i.id)) ico = texNode({ name: itemName(i), icon: "item_" + i.id }, "ico"); } catch { /* Buchstabe statt Symbol */ }
+        try { if (spriteFor("item_" + canon(i.id))) ico = texNode({ name: itemName(i), icon: "item_" + canon(i.id) }, "ico"); } catch { /* Buchstabe statt Symbol */ }
         b.append(ico || h("span", { class: "letter", text: itemName(i).slice(0, 1).toUpperCase() }), i.n > 1 ? h("span", { class: "cnt", text: String(i.n) }) : null);
       }
       return b;
