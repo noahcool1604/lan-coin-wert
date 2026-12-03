@@ -13,12 +13,15 @@ export function setBadge(n) {
 }
 export const badgeCount = () => unread;
 
+let polling = false;
 export function startNotifPoll() {
   const tick = async () => {
     if (!session.get() || document.hidden) return;
     try { const r = await api.call("GET", "/api/notifications/count"); setBadge(r.unread); } catch { /* offline: Zahl bleibt */ }
   };
   tick();
+  if (polling) return;
+  polling = true;
   setInterval(tick, 60000);
   document.addEventListener("visibilitychange", tick);
 }
