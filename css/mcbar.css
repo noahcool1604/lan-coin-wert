@@ -63,3 +63,8 @@ dialog:has(.player-view) { max-width: min(72rem, 96vw); }
 .mini-slot { width: 2.6rem; height: 2.6rem; flex: none; aspect-ratio: auto; cursor: default; }
 .mini-slot .ico { position: absolute; inset: 14%; width: 72%; height: 72%; display: block; }
 .pickres { margin-top: .4rem; }
+
+.badge { display: inline-block; margin-left: .4rem; min-width: 1.3rem; padding: 0 .35rem; background: #e24b4b; color: #fff; border: 2px solid #11131c; font-size: .75rem; line-height: 1.1rem; text-align: center; vertical-align: 1px; }
+.notif { display: flex; justify-content: space-between; gap: .8rem; align-items: center; }
+.notif.unread { box-shadow: inset 5px 0 0 #f4a62a; padding-left: .9rem; }
+.notif-text { margin: .15rem 0; }
