@@ -276,6 +276,7 @@ export async function renderAdminShops(root) {
       h("div", {}, h("strong", {}, dot(s.color), " " + s.name), h("div", { class: "hint", text: `Besitzer ${s.owner}${s.members.length ? ` · Mitbesitzer ${s.members.join(", ")}` : ""} · Konto „${s.account}“ ${fmt(s.balance)} LC · Steuer ${s.tax == null ? d.cfg.tax + " % (Standard)" : s.tax + " %"}` }), h("div", {}, shopTags(s))),
       h("div", { class: "row" },
         h("button", { class: "btn btn-small", type: "button", text: "Steuer …", onclick: () => formDialog(`Steuer für ${s.name}`, [{ id: "tax", label: "Steuer in % (leer = Standard)", type: "number", value: s.tax == null ? "" : s.tax }], "Speichern", async (v) => { await call("PUT", `/api/admin/shops/${s.id}`, { tax: Number.isNaN(v.tax) ? null : v.tax }); toast("Gespeichert."); await reload(); }) }),
+        h("button", { class: "btn btn-small", type: "button", text: "Gerätegebühr …", onclick: () => formDialog(`Gerätegebühr für ${s.name}`, [{ id: "fee", label: "Gebühr des Kartenlesegeräts in % (leer = Standard)", type: "number", value: "" }], "Speichern", async (v) => { await call("PUT", `/api/admin/shops/${s.id}`, { readerFee: Number.isNaN(v.fee) ? null : v.fee }); toast("Gespeichert."); await reload(); }) }),
         h("button", { class: "btn btn-small", type: "button", text: "Besitzer …", onclick: () => formDialog(`Besitzer von ${s.name}`, [{ id: "owner", label: "Neuer Besitzer", value: s.owner }], "Speichern", async (v) => { await call("PUT", `/api/admin/shops/${s.id}`, { owner: v.owner }); toast("Gespeichert."); await reload(); }) }),
         h("button", { class: "btn btn-small", type: "button", text: "Umbenennen …", onclick: () => formDialog("Laden umbenennen", [{ id: "name", label: "Name", value: s.name }], "Speichern", async (v) => { await call("PUT", `/api/admin/shops/${s.id}`, { name: v.name }); toast("Gespeichert."); await reload(); }) }),
         h("button", { class: "btn btn-small btn-danger", type: "button", text: "Löschen", onclick: async () => { if (await confirmDialog({ title: "Laden löschen?", message: `„${s.name}“ mit allem Bestand löschen? Das Ladenkonto bleibt in der Bank bestehen.`, confirmText: "Löschen", danger: true })) { try { await call("DELETE", `/api/admin/shops/${s.id}`); toast("Gelöscht."); await reload(); } catch (e) { toast(e.message, "bad"); } } } })))))
@@ -300,4 +301,37 @@ export function courtButton(kind, label) {
       toast("Gebucht. Die Admins im Spiel wurden benachrichtigt und melden sich bei dir.");
     });
   } });
+}
+
+// ---------------------------------------------------------------- Admin: Geräte (Einzahl-Block, Kartenlesegerät)
+const DIM_NAMES = { overworld: "Oberwelt", nether: "Nether", the_end: "Ende" };
+export async function renderAdminDevices(root) {
+  const paint = async () => {
+    const d = await call("GET", "/api/admin/devices");
+    clear(root);
+    const reload = async () => { try { await paint(); } catch (e) { toast(e.message, "bad"); } };
+    const save = (patch) => call("POST", "/api/admin/devcfg", { rate: d.cfg.rate, fee: d.cfg.fee, blocks: d.cfg.blocks, ...patch });
+    const settings = h("section", { class: "panel" }, h("h2", { text: "Einstellungen" }),
+      h("p", { class: "muted", text: `Einzahlkurs ${d.cfg.rate} LC pro Emerald · Standardgebühr des Kartenlesegeräts ${d.cfg.fee} % (wird vom Betrag der Firma abgezogen und geht an das Bankkonto)` }),
+      h("button", { class: "btn", type: "button", text: "Einstellungen ändern …", onclick: () => formDialog("Geräte-Einstellungen", [
+        { id: "rate", label: "Einzahlkurs: LC pro Emerald", type: "number", value: d.cfg.rate },
+        { id: "fee", label: "Standardgebühr des Kartenlesegeräts in % (0 bis 50)", type: "number", value: d.cfg.fee }], "Speichern", async (v) => { await save({ rate: v.rate, fee: v.fee }); toast("Gespeichert."); await reload(); }) }),
+      h("p", { class: "hint", text: "Die Gebühr pro Laden stellst du unter „Läden & Gericht“ mit „Gerätegebühr …“ ein. Das Empfangskonto eines Kartenlesegeräts legst du im Spiel fest: Gerät in die Hand nehmen, Rechtsklick, „Empfangskonto festlegen“. Dieser Knopf erscheint nur für Admins." }));
+    const blocks = h("section", { class: "panel" }, h("h2", { text: "Einzahl-Blöcke in der Bank" }),
+      h("p", { class: "muted", text: "Nur freigeschaltete Befehlsblöcke zahlen Emeralds auf ein Geschäftskonto ein. Befehl im Block: /scriptevent lan:upload" }),
+      d.cfg.blocks.length ? h("ul", { class: "zlist" }, d.cfg.blocks.map((b, i) => h("li", {}, h("div", {}, h("strong", { text: b.name || "Einzahl-Block" }), h("div", { class: "hint", text: `x ${b.x}, y ${b.y}, z ${b.z} · ${DIM_NAMES[b.dim] || b.dim}` })),
+        h("button", { class: "btn btn-small btn-danger", type: "button", text: "Entfernen", onclick: async () => { if (await confirmDialog({ title: "Block entfernen?", message: "Dieser Block zahlt danach nicht mehr ein.", confirmText: "Entfernen", danger: true })) { try { await save({ blocks: d.cfg.blocks.filter((_, j) => j !== i) }); await reload(); } catch (e) { toast(e.message, "bad"); } } } })))) : h("p", { class: "empty", text: "Noch kein Einzahl-Block eingetragen." }),
+      h("button", { class: "btn btn-primary", type: "button", text: "Einzahl-Block hinzufügen …", onclick: () => formDialog("Einzahl-Block hinzufügen", [
+        { id: "name", label: "Name (optional)", placeholder: "z. B. Schalter 1" },
+        { id: "x", label: "x", type: "number" }, { id: "y", label: "y", type: "number" }, { id: "z", label: "z", type: "number" },
+        { id: "dim", label: "Dimension", options: [["overworld", "Oberwelt"], ["nether", "Nether"], ["the_end", "Ende"]] }], "Hinzufügen", async (v) => {
+        if (![v.x, v.y, v.z].every(Number.isInteger)) throw new Error("Bitte ganze Koordinaten eintragen.");
+        await save({ blocks: [...d.cfg.blocks, { x: v.x, y: v.y, z: v.z, dim: v.dim, name: v.name }] }); toast("Eingetragen."); await reload(); }) }),
+      h("p", { class: "hint", text: "Tipp: Löst ein Admin einen nicht eingetragenen Block aus, zeigt der Chat die Koordinaten zum Übernehmen." }));
+    const KIND = { upload: "Einzahlung", pay: "Kartenzahlung" };
+    const log = h("section", { class: "panel" }, h("h2", { text: "Protokoll" }), d.log.length ? h("ul", { class: "zlist" }, d.log.map((e) => h("li", {},
+      h("div", {}, h("strong", { text: `${KIND[e.kind] || e.kind}: ${fmt(e.amount)} LC` }), h("div", { class: "hint", text: `${e.account} · ${e.kind === "pay" ? `kassiert von ${e.player}, bezahlt von ${e.info}, Gebühr ${fmt(e.fee)} LC` : `${e.player}, ${e.info}`} · ${fmtDate(e.created_at)}` }))))) : h("p", { class: "empty", text: "Noch keine Einzahlungen oder Zahlungen." }));
+    root.append(settings, blocks, log);
+  };
+  await paint();
 }

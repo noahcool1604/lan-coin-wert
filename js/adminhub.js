@@ -2,7 +2,7 @@
 import { h, clear } from "./ui.js";
 import { renderZentrale } from "./zentrale.js";
 import { renderAdmin } from "./admin.js";
-import { renderAdminShops } from "./shops.js";
+import { renderAdminShops, renderAdminDevices } from "./shops.js";
 
 const SECTIONS = [
   ["spieler", "Spieler"],
@@ -12,6 +12,7 @@ const SECTIONS = [
   ["aktionen", "Aktionen"],
   ["scoreboards", "Scoreboards"],
   ["laeden", "Läden & Gericht"],
+  ["geraete", "Geräte"],
   ["preise", "Preise & Einträge"],
 ];
 
@@ -35,7 +36,7 @@ export async function renderAdminHub(root) {
     clear(body);
     const holder = h("div");
     body.append(holder);
-    const c = sec === "laeden" ? await renderAdminShops(holder).catch((e) => { holder.append(h("p", { class: "error-text", role: "alert", text: e.message })); }) : sec === "preise" ? await renderAdmin(holder, { embedded: true }) : await renderZentrale(holder, { embedded: true, sidebar: true, tab: sec });
+    const c = sec === "laeden" || sec === "geraete" ? await (sec === "laeden" ? renderAdminShops : renderAdminDevices)(holder).catch((e) => { holder.append(h("p", { class: "error-text", role: "alert", text: e.message })); }) : sec === "preise" ? await renderAdmin(holder, { embedded: true }) : await renderZentrale(holder, { embedded: true, sidebar: true, tab: sec });
     if (my !== token) { if (typeof c === "function") c(); return; }
     stop = typeof c === "function" ? c : null;
   }
