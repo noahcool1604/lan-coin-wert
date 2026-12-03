@@ -1,27 +1,36 @@
-// Eine Admin-Seite im Vollbild-Layout: Menü links, Inhalt rechts.
+// Eine Admin-Seite im Vollbild-Layout: Menü links (nach Aufgaben gruppiert), Inhalt rechts.
 import { h, clear } from "./ui.js";
+import { api } from "./api.js";
 import { renderZentrale } from "./zentrale.js";
 import { renderAdmin } from "./admin.js";
 import { renderAdminShops, renderAdminDevices } from "./shops.js";
 import { renderAdminAudit } from "./auditlog.js";
 
-const SECTIONS = [
-  ["spieler", "Spieler"],
-  ["orte", "Orte"],
-  ["inventare", "Inventare"],
-  ["bann", "Bann"],
-  ["aktionen", "Aktionen"],
-  ["scoreboards", "Scoreboards"],
-  ["laeden", "Läden & Gericht"],
-  ["geraete", "Geräte"],
-  ["protokoll", "Protokoll"],
-  ["preise", "Preise & Einträge"],
+const GROUPS = [
+  ["", [["start", "Start", "Überblick und Abkürzungen."]]],
+  ["Leute", [
+    ["spieler", "Spieler", "Konten, Guthaben, Rechte und Spieler suchen."],
+    ["bann", "Bann", "Spieler sperren oder wieder freigeben."],
+    ["inventare", "Inventare", "In die Taschen der Spieler schauen."],
+  ]],
+  ["Welt", [
+    ["orte", "Orte", "Orte für die Karte und Schnellreise eintragen."],
+    ["aktionen", "Aktionen", "Befehle im Spiel auslösen, zum Beispiel Nachrichten oder Items."],
+    ["scoreboards", "Scoreboards", "Punktetafeln des Servers ansehen."],
+  ]],
+  ["Wirtschaft", [
+    ["laeden", "Läden & Gericht", "Läden anlegen und bearbeiten, Gerichtstermine abarbeiten."],
+    ["preise", "Preise & Einträge", "Item-Preise und Katalog pflegen."],
+    ["geraete", "Geräte", "Kartenlesegeräte, Gebühren und Einzahl-Blöcke."],
+  ]],
+  ["Kontrolle", [["protokoll", "Protokoll", "Wer hat wann was geändert? Mit Suche."]]],
 ];
+const SECTIONS = GROUPS.flatMap(([, l]) => l);
 
 export async function renderAdminHub(root) {
   clear(root);
   const fromHash = location.hash.replace(/^#\/admin\/?/, "");
-  let sec = SECTIONS.some(([k]) => k === fromHash) ? fromHash : "spieler";
+  let sec = SECTIONS.some(([k]) => k === fromHash) ? fromHash : "start";
   let stop = null;
   let token = 0;
   const nav = h("nav", { class: "sidenav", "aria-label": "Admin-Bereiche" });
@@ -29,16 +38,40 @@ export async function renderAdminHub(root) {
   const fs = h("button", { class: "btn btn-small", type: "button", text: "Vollbild", onclick: () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); } });
   document.addEventListener("fullscreenchange", () => { fs.textContent = document.fullscreenElement ? "Vollbild beenden" : "Vollbild"; });
 
+  const go = (k) => { sec = k; history.replaceState(null, "", "#/admin/" + k); show(); };
+
+  async function start(holder) {
+    const cards = h("div", { class: "admin-cards" });
+    for (const [, list] of GROUPS) for (const [k, t, d] of list) {
+      if (k === "start") continue;
+      cards.append(h("button", { class: "admin-card", type: "button", onclick: () => go(k) }, h("strong", { text: t }), h("span", { class: "hint", text: d })));
+    }
+    const facts = h("p", { class: "hint", text: "" });
+    holder.append(h("section", { class: "panel" }, h("h1", { text: "Admin" }), h("p", { class: "lead", text: "Wähle links einen Bereich oder springe direkt hierher." }), facts), cards);
+    try {
+      const d = await api.call("GET", "/api/admin/shops");
+      const shops = Array.isArray(d.shops) ? d.shops.length : null;
+      const court = Array.isArray(d.court) ? d.court.filter((c) => c.status === "open").length : null;
+      facts.textContent = [shops !== null ? `${shops} Läden` : "", court !== null ? `${court} offene Gerichtstermine` : ""].filter(Boolean).join(" · ");
+    } catch { /* Kennzahlen sind optional */ }
+  }
+
   async function show() {
     const my = ++token;
     if (stop) { stop(); stop = null; }
     clear(nav);
-    for (const [k, t] of SECTIONS) nav.append(h("button", { class: "chip side", type: "button", "aria-pressed": String(sec === k), text: t, onclick: () => { sec = k; history.replaceState(null, "", "#/admin/" + k); show(); } }));
+    for (const [g, list] of GROUPS) {
+      if (g) nav.append(h("p", { class: "sidehead", text: g }));
+      for (const [k, t] of list) nav.append(h("button", { class: "chip side", type: "button", "aria-pressed": String(sec === k), "aria-current": sec === k ? "page" : undefined, text: t, onclick: () => go(k) }));
+    }
     nav.append(fs);
     clear(body);
     const holder = h("div");
     body.append(holder);
-    const c = ["laeden", "geraete", "protokoll"].includes(sec) ? await ({ laeden: renderAdminShops, geraete: renderAdminDevices, protokoll: renderAdminAudit }[sec])(holder).catch((e) => { holder.append(h("p", { class: "error-text", role: "alert", text: e.message })); }) : sec === "preise" ? await renderAdmin(holder, { embedded: true }) : await renderZentrale(holder, { embedded: true, sidebar: true, tab: sec });
+    const c = sec === "start" ? await start(holder)
+      : ["laeden", "geraete", "protokoll"].includes(sec) ? await ({ laeden: renderAdminShops, geraete: renderAdminDevices, protokoll: renderAdminAudit }[sec])(holder).catch((e) => { holder.append(h("p", { class: "error-text", role: "alert", text: e.message })); })
+      : sec === "preise" ? await renderAdmin(holder, { embedded: true })
+      : await renderZentrale(holder, { embedded: true, sidebar: true, tab: sec });
     if (my !== token) { if (typeof c === "function") c(); return; }
     stop = typeof c === "function" ? c : null;
   }

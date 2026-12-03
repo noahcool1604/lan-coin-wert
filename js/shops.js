@@ -3,6 +3,8 @@ import { api, session } from "./api.js";
 import { h, clear, fmt, fmtDate, toast, openDialog, confirmDialog, loadIconData } from "./ui.js";
 import { texNode } from "./list.js";
 import { formDialog } from "./zentrale.js";
+import { cartAdd } from "./cart.js";
+import { statsDialog } from "./stats.js";
 
 const call = (method, path, body) => api.call(method, path, body);
 
@@ -84,6 +86,14 @@ export function buyDialog(shop, it, entry) {
     const radios = h("div", { class: "chips", role: "radiogroup", "aria-label": "Übergabe" }, modes.map((m) =>
       h("label", { class: "chip" }, h("input", { type: "radio", name: "mode", value: m, checked: m === mode, onchange: () => { mode = m; showWhere(); } }), " " + MODE[m])));
     showWhere();
+    const add = h("button", { class: "btn", type: "button", text: "In den Warenkorb" });
+    add.addEventListener("click", () => {
+      const n = Math.floor(Number(qty.value));
+      if (!(n >= 1)) { err.textContent = "Bitte eine Menge von mindestens 1 eingeben."; return; }
+      cartAdd(shop.id, it.id, n);
+      toast(`${n}× ${it.name} liegt im Warenkorb.`);
+      close();
+    });
     const go = h("button", { class: "btn btn-primary", type: "button", text: "Jetzt kaufen" });
     go.addEventListener("click", async () => {
       err.textContent = "";
@@ -108,7 +118,7 @@ export function buyDialog(shop, it, entry) {
       total,
       h("p", { class: "hint", text: "Das Geld geht sofort an das Ladenkonto. Der Besitzer bekommt eine Meldung im Spiel und übergibt dir die Ware. Bei Problemen kann er die Bestellung stornieren, dann bekommst du das Geld zurück." }),
       err,
-      h("div", { class: "row row-end" }, h("button", { class: "btn", type: "button", text: "Abbrechen", onclick: close }), go));
+      h("div", { class: "row row-end" }, h("button", { class: "btn", type: "button", text: "Abbrechen", onclick: close }), add, go));
   });
 }
 
@@ -200,7 +210,7 @@ function shopPanel(s, cfg, items, byId, paint) {
   const url = (p) => `/api/shop/${s.id}/${p}`;
   const color = h("input", { type: "color", value: s.color, "aria-label": "Ladenfarbe" });
   color.addEventListener("change", () => act(() => call("POST", url("update"), { color: color.value }), "Farbe gespeichert."));
-  const head = h("div", { class: "shophead" }, color, h("h2", { text: s.name }), h("span", { class: "hint", text: `Konto „${s.account}“: ${fmt(s.balance)} LC` }));
+  const head = h("div", { class: "shophead" }, color, h("h2", { text: s.name }), h("span", { class: "hint", text: `Konto „${s.account}“: ${fmt(s.balance)} LC` }), h("button", { class: "btn btn-small", type: "button", text: "Statistik …", onclick: () => statsDialog(s) }));
 
   const own = [];
   if (s.isOwner) {
@@ -212,6 +222,9 @@ function shopPanel(s, cfg, items, byId, paint) {
         h("button", { class: "btn btn-small", type: "button", text: "Geld auszahlen …", onclick: () => payoutDialog(s, act, url) }),
         h("button", { class: "btn btn-small", type: "button", text: "Adresse …", onclick: () => formDialog("Adresse des Ladens", [{ id: "address", label: "Wo finden Kunden deinen Laden? (z. B. Koordinaten, leer = keine Angabe)", value: s.address || "" }], "Speichern", async (v) => { await call("POST", url("update"), { address: v.address || "" }); toast("Gespeichert."); await paint(); }) })),
       h("p", { class: "hint", text: `Adresse des Ladens: ${s.address || "nicht angegeben"}` }),
+      h("div", { class: "row" },
+        h("button", { class: "btn btn-small", type: "button", text: "Karten-Standort …", onclick: () => formDialog("Standort auf der Karte", [{ id: "locx", label: "X-Koordinate (leer lassen = nicht auf der Karte zeigen)", value: s.locx ?? "" }, { id: "locz", label: "Z-Koordinate", value: s.locz ?? "" }], "Speichern", async (v) => { await call("POST", url("update"), { locx: v.locx === "" ? null : v.locx, locz: v.locz === "" ? null : v.locz }); toast("Gespeichert."); await paint(); }) }),
+        h("span", { class: "hint", text: s.locx == null ? "Noch nicht auf der Karte." : `Auf der Karte bei X ${s.locx}, Z ${s.locz}` })),
       h("p", { class: "hint", text: `Onlineshop: ${cfg.fee} LC Gebühr pro Tag vom Ladenkonto. Ist das Konto leer, schaltet er sich von selbst ab. Auszahlung auf dein Konto mit ${s.taxEff} % Steuer an die Bank.` }),
       h("div", {}, h("strong", { text: "Mitbesitzer: " }), s.members.length ? s.members.map((n) => h("span", { class: "tag" }, n + " ", h("button", { class: "link-btn", type: "button", "aria-label": `${n} entfernen`, text: "×", onclick: () => act(() => call("POST", url("members"), { name: n, remove: true })) }))) : h("span", { class: "muted", text: "keine" }), " ",
         h("button", { class: "btn btn-small", type: "button", text: "Mitbesitzer hinzufügen …", onclick: () => formDialog("Mitbesitzer hinzufügen", [{ id: "name", label: "Minecraft-Name" }], "Hinzufügen", async (v) => { await call("POST", url("members"), { name: v.name }); toast("Hinzugefügt."); await paint(); }) })));

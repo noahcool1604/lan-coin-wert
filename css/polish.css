@@ -1,0 +1,58 @@
+/* Feinschliff: Karte, Statistik, Ruhmeshalle, Warenkorb, Admin-Start und kleine Verbesserungen */
+.amount, .balance, .big-value, .stat strong, .rank .amount { font-variant-numeric: tabular-nums; }
+.btn, .chip, .shopcard, .admin-card { transition: transform .08s ease, filter .12s ease; }
+.btn:active, .chip:active, .admin-card:active { transform: translateY(1px); }
+.shopcard:hover, .admin-card:hover { filter: brightness(1.05); }
+.panel h1 { margin-top: 0; }
+.panel + .panel, .panel + .two, .two + .panel { margin-top: 1.25rem; }
+@media (prefers-reduced-motion: reduce) { .btn, .chip, .shopcard, .admin-card { transition: none; } }
+
+/* Kontoverlauf und Statistik */
+.verlauf-svg .bar-online, .swatch-online { fill: #2e9b57; background: #2e9b57; }
+.verlauf-svg .bar-reader, .swatch-reader { fill: #1f55b8; background: #1f55b8; }
+.legend { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; color: var(--ink-soft); font-size: .95rem; }
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .75rem; margin: .5rem 0 1rem; }
+.stat { background: rgba(255,255,255,.35); padding: .6rem .8rem; display: flex; flex-direction: column; gap: .15rem; }
+.stat strong { font: 700 1.35rem/1.1 var(--pixel); }
+
+/* Ruhmeshalle */
+.rank { list-style: none; margin: 0; padding: 0; counter-reset: rang; }
+.rank li { counter-increment: rang; display: flex; align-items: center; gap: .75rem; padding: .5rem 0; border-bottom: 2px solid rgba(0,0,0,.12); }
+.rank li::before { content: counter(rang); font: 700 1.2rem/1 var(--pixel); min-width: 1.6rem; color: var(--coin-deep); }
+.rank li:first-child::before { color: var(--ink); background: var(--coin); padding: .2rem .35rem; min-width: 0; }
+.rank li strong { flex: 1; }
+
+/* Warenkorb */
+.cartlist li { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; justify-content: space-between; }
+.cartlist .cheaper { color: var(--ok); font-weight: 700; }
+
+/* Karte */
+.karte { background: #000; padding: 3px; margin: .75rem 0; }
+.karte-svg { width: 100%; height: auto; display: block; touch-action: none; cursor: grab; user-select: none; }
+.karte-svg:active { cursor: grabbing; }
+.karte-bg { fill: #1b2a3f; }
+.karte-grid { stroke: #ffffff; stroke-opacity: .08; }
+.karte-axis { stroke: #f2b134; stroke-opacity: .45; }
+.karte-lbl { fill: #9fb0cc; font-size: 11px; }
+.karte-name { fill: #fff; font-size: 12px; paint-order: stroke; stroke: #000; stroke-width: 3px; pointer-events: none; }
+.karte-shop { stroke: #000; stroke-width: 2; }
+.karte-poi { fill: #f2b134; stroke: #000; stroke-width: 2; }
+.karte-player { fill: #e5484d; stroke: #fff; stroke-width: 2; }
+.karte-player.is-hidden { stroke-dasharray: 3 2; opacity: .75; }
+.karte-origin { fill: #fff; }
+.clickable { cursor: pointer; }
+.karte-info { min-height: 3.2rem; display: flex; flex-direction: column; gap: .15rem; }
+.sym { display: inline-block; width: 14px; height: 14px; border: 2px solid #000; vertical-align: -2px; }
+.sym-shop { background: #2e9b57; }
+.sym-poi { background: #f2b134; transform: rotate(45deg) scale(.8); }
+.sym-player { background: #e5484d; border-radius: 50%; }
+
+/* Admin-Start und gruppiertes Menü */
+.sidehead { margin: .9rem 0 .25rem; font: 700 .95rem/1 var(--pixel); color: var(--gui-lo); }
+.admin-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .9rem; margin-top: 1.25rem; }
+.admin-card { text-align: left; font: inherit; color: var(--ink); background: var(--gui); border: 0; cursor: pointer; padding: 1rem; min-height: 5.5rem; display: flex; flex-direction: column; gap: .35rem;
+  box-shadow: inset var(--edge) var(--edge) 0 var(--gui-hi), inset calc(var(--edge) * -1) calc(var(--edge) * -1) 0 var(--gui-lo), 0 0 0 var(--edge) #000; }
+.admin-card strong { font: 700 1.15rem/1.1 var(--pixel); }
+
+/* App-Installation */
+.install-btn { margin-left: .5rem; }

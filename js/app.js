@@ -7,6 +7,9 @@ import { renderAdminHub } from "./adminhub.js";
 import { renderLaeden } from "./shops.js";
 import { renderNotifs, startNotifPoll, setBadge, badgeCount } from "./notifs.js";
 import { startStatus } from "./status.js";
+import { renderCart, cartCount } from "./cart.js";
+import { renderKarte } from "./karte.js";
+import { renderRuhm } from "./hof.js";
 import { renderDienste, renderWirtschaft, renderRechner, renderListe, featureOverview } from "./pages.js";
 
 const main = document.getElementById("main");
@@ -21,7 +24,10 @@ const TABS = [
   ["wirtschaft", "#/wirtschaft", "Wirtschaft", "Wirtschaft – LAN-Coin Wert"],
   ["rechner", "#/rechner", "Rechner", "Rechner – LAN-Coin Wert"],
   ["laeden", "#/laeden", "Läden", "Läden – LAN-Coin Wert"],
+  ["karte", "#/karte", "Karte", "Karte – LAN-Coin Wert"],
+  ["ruhm", "#/ruhmeshalle", "Ruhmeshalle", "Ruhmeshalle – LAN-Coin Wert"],
 ];
+let curName = "list";
 
 function currentUser() {
   const s = session.get();
@@ -34,6 +40,7 @@ function drawNav(route) {
   const link = (href, text, active) => h("a", { href, text, "aria-current": active ? "page" : undefined });
   const isPreise = TABS.some(([n]) => n === route);
   nav.append(link("#/", "Preise", isPreise), link("#/konto", u ? "Mein Konto" : "Anmelden", route === "konto"));
+  if (cartCount() > 0) nav.append(h("a", { href: "#/warenkorb", text: `Warenkorb (${cartCount()})`, "aria-current": route === "warenkorb" ? "page" : undefined }));
   if (u) { const a = h("a", { href: "#/benachrichtigungen", text: "Benachrichtigungen", "aria-current": route === "benachr" ? "page" : undefined }); nav.append(a); setBadge(badgeCount()); }
   clear(footAdmin);
   if (u && u.admin) footAdmin.append(h("a", { href: "#/admin", text: "Admin" }));
@@ -58,16 +65,21 @@ async function route() {
   else if (hash.startsWith("#/zentrale") || hash.startsWith("#/admin")) name = "admin";
   else if (hash.startsWith("#/benachrichtigungen")) name = "benachr";
   else if (hash.startsWith("#/liste/")) name = "liste";
+  else if (hash.startsWith("#/warenkorb")) name = "warenkorb";
   else for (const [n, href] of TABS) if (n !== "list" && hash.startsWith(href)) name = n;
+  curName = name;
   drawNav(name);
   main.classList.toggle("wide", name === "admin");
   const titles = Object.fromEntries(TABS.map(([n, , , t]) => [n, t]));
-  document.title = titles[name] || (name === "liste" ? "Geteilte Liste – LAN-Coin Wert" : name === "konto" ? "Konto – LAN-Coin Wert" : name === "benachr" ? "Benachrichtigungen – LAN-Coin Wert" : "Admin – LAN-Coin Wert");
+  document.title = titles[name] || (name === "liste" ? "Geteilte Liste – LAN-Coin Wert" : name === "konto" ? "Konto – LAN-Coin Wert" : name === "benachr" ? "Benachrichtigungen – LAN-Coin Wert" : name === "warenkorb" ? "Warenkorb – LAN-Coin Wert" : "Admin – LAN-Coin Wert");
   if (name === "list") await renderList(main);
   else if (name === "dienste") renderDienste(main);
   else if (name === "wirtschaft") renderWirtschaft(main);
   else if (name === "rechner") await renderRechner(main);
   else if (name === "laeden") await renderLaeden(main, hash.split("/")[2] || "");
+  else if (name === "karte") cleanup = await renderKarte(main);
+  else if (name === "ruhm") await renderRuhm(main);
+  else if (name === "warenkorb") await renderCart(main);
   else if (name === "benachr") await renderNotifs(main);
   else if (name === "liste") await renderListe(main, hash.slice(8).replace(/[^a-f0-9]/g, ""));
   else if (name === "konto") {
@@ -79,6 +91,19 @@ async function route() {
 }
 
 window.addEventListener("hashchange", route);
+window.addEventListener("lc-cart", () => drawNav(curName));
+
+// App installieren (Chrome/Android/Desktop) und Hinweis für iPhone
+let installEv = null;
+const foot = document.querySelector(".foot");
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  installEv = e;
+  const b = h("button", { class: "btn btn-small install-btn", type: "button", text: "Als App installieren", onclick: async () => { b.remove(); installEv.prompt(); installEv = null; } });
+  foot.append(b);
+});
+window.addEventListener("appinstalled", () => { for (const b of document.querySelectorAll(".install-btn")) b.remove(); });
+if (/iphone|ipad/i.test(navigator.userAgent) && !navigator.standalone) foot.append(h("p", { class: "hint", text: "Auf dem iPhone: Teilen-Symbol, dann „Zum Home-Bildschirm“, um die Seite als App zu starten." }));
 await Promise.all([loadIconData(), atlasReady]);
 route();
 startStatus();
