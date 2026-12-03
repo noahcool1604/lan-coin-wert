@@ -1,6 +1,7 @@
 import { api, session } from "./api.js";
 import { LOGIN_EXTRA_HELP } from "./config.js";
 import { h, clear, fmt, fmtDate, toast, confirmDialog } from "./ui.js";
+import { historyPanel } from "./verlauf.js";
 
 export async function renderAccount(root, { onAuthChange }) {
   let timer = null;
@@ -277,6 +278,7 @@ export async function renderAccount(root, { onAuthChange }) {
         h("p", { class: "hint", text: `Du bleibst angemeldet bis ${fmtDate(me.expiresAt)}.` }),
         h("button", { class: "btn btn-small", type: "button", text: "Abmelden", onclick: logout })
       ),
+      historyPanel(),
       me.serverOnline ? null : h("div", { class: "notice bad", role: "alert", text: "Der Minecraft-Server ist gerade nicht erreichbar. Überweisungen sind erst wieder möglich, wenn er läuft." }),
       h(
         "div",

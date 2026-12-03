@@ -70,3 +70,12 @@ dialog:has(.player-view) { max-width: min(72rem, 96vw); }
 .notif-text { margin: .15rem 0; }
 
 .auditlist .audit-text { margin: .2rem 0; overflow-wrap: anywhere; }
+
+/* Kontoverlauf */
+.verlauf-svg{width:100%;height:auto;display:block}
+.verlauf-svg .vgrid{stroke:currentColor;stroke-opacity:.12}
+.verlauf-svg .vlabel{fill:currentColor;fill-opacity:.65;font-size:11px}
+.verlauf-svg .vline{stroke:#2e9b57;stroke-width:2.2;stroke-linejoin:round}
+.verlauf-svg .varea{fill:#2e9b57;fill-opacity:.12}
+.verlauf-svg .vdot{fill:#2e9b57}
+.verlauf-chart{margin:.75rem 0}
