@@ -74,16 +74,26 @@ export function buyDialog(shop, it, entry) {
     const upd = () => { const n = Math.max(1, Math.floor(Number(qty.value) || 1)); total.textContent = `Gesamt: ${fmt(n * entry.price)} LC`; };
     qty.addEventListener("input", upd);
     upd();
+    const addr = h("input", { id: "buy-addr", type: "text", maxlength: "120", placeholder: "z. B. Koordinaten oder dein Haus", autocomplete: "off" });
+    const where = h("div");
+    const showWhere = () => {
+      clear(where);
+      if (mode === "delivery") where.append(h("div", { class: "field" }, h("label", { for: "buy-addr", text: "Lieferadresse" }), addr));
+      else where.append(h("p", { class: "hint", text: shop.address ? `Abholadresse: ${shop.address}` : "Der Laden hat keine Abholadresse angegeben. Frag den Besitzer." }));
+    };
     const radios = h("div", { class: "chips", role: "radiogroup", "aria-label": "Übergabe" }, modes.map((m) =>
-      h("label", { class: "chip" }, h("input", { type: "radio", name: "mode", value: m, checked: m === mode, onchange: () => { mode = m; } }), " " + MODE[m])));
+      h("label", { class: "chip" }, h("input", { type: "radio", name: "mode", value: m, checked: m === mode, onchange: () => { mode = m; showWhere(); } }), " " + MODE[m])));
+    showWhere();
     const go = h("button", { class: "btn btn-primary", type: "button", text: "Jetzt kaufen" });
     go.addEventListener("click", async () => {
       err.textContent = "";
       const n = Math.floor(Number(qty.value));
       if (!(n >= 1)) { err.textContent = "Bitte eine Menge von mindestens 1 eingeben."; return; }
+      const address = mode === "delivery" ? addr.value.trim() : "";
+      if (mode === "delivery" && !address) { err.textContent = "Bitte gib eine Lieferadresse an, zum Beispiel Koordinaten oder dein Haus."; return; }
       go.disabled = true;
       try {
-        await call("POST", `/api/shop/${shop.id}/buy`, { item: it.id, qty: n, mode });
+        await call("POST", `/api/shop/${shop.id}/buy`, { item: it.id, qty: n, mode, address });
         toast(`Gekauft: ${n}× ${it.name} bei ${shop.name}. Der Laden meldet sich bei dir.`);
         close();
         loadShops(true).catch(() => {});
@@ -94,6 +104,7 @@ export function buyDialog(shop, it, entry) {
       h("p", { class: "muted" }, dot(shop.color), ` ${shop.name} · ${fmt(entry.price)} LC pro Stück · ${fmt(entry.qty)} auf Lager`),
       h("div", { class: "field" }, h("label", { for: "buy-qty", text: "Menge" }), qty),
       h("div", { class: "field" }, h("span", { class: "label", text: "Übergabe" }), radios),
+      where,
       total,
       h("p", { class: "hint", text: "Das Geld geht sofort an das Ladenkonto. Der Besitzer bekommt eine Meldung im Spiel und übergibt dir die Ware. Bei Problemen kann er die Bestellung stornieren, dann bekommst du das Geld zurück." }),
       err,
@@ -128,7 +139,7 @@ function stockDialog(s, byId) {
   const rows = data.stock.filter((r) => r.shop === s.id).map((r) => ({ ...r, it: byId.get(r.item) })).filter((r) => r.it).sort((a, b) => a.it.name.localeCompare(b.it.name, "de"));
   openDialog((close) => h("div", { class: "panel", role: "document" },
     h("h2", {}, dot(s.color), " " + s.name),
-    h("p", { class: "muted", text: `Besitzer: ${s.owner}` }), h("p", {}, shopTags(s)),
+    h("p", { class: "muted", text: `Besitzer: ${s.owner}${s.address ? " · Adresse: " + s.address : ""}` }), h("p", {}, shopTags(s)),
     rows.length ? h("ul", { class: "zlist" }, rows.map((r) => h("li", {},
       h("div", { class: "itemrow" }, h("div", { class: "slot mini-slot", "aria-hidden": "true" }, texNode(r.it, "ico")), h("div", {}, h("strong", { text: r.it.name }), h("div", { class: "hint", text: `${fmt(r.qty)} auf Lager${r.price ? ` · ${fmt(r.price)} LC` : ""}` }))),
       s.online && r.price ? h("button", { class: "btn btn-small btn-primary", type: "button", text: "Kaufen", onclick: () => buyDialog(s, r.it, r) }) : null))) : h("p", { class: "empty", text: "Dieser Laden hat gerade nichts auf Lager." }),
@@ -168,7 +179,7 @@ async function directoryView(body) {
 async function boughtView(body) {
   const m = await call("GET", "/api/shop/mine");
   body.append(h("section", { class: "panel" }, h("h2", { text: "Meine Käufe" }), m.bought.length ? h("ul", { class: "zlist" }, m.bought.map((o) =>
-    h("li", {}, h("div", {}, h("strong", { text: `${o.qty}× ${o.item_name}` }), h("div", { class: "hint", text: `${o.shop_name} · ${fmt(o.total)} LC · ${MODE[o.mode]} · ${fmtDate(o.created_at)}` })), h("span", { class: "tag " + (o.status === "done" ? "ok" : o.status === "failed" || o.status === "refunded" ? "bad" : ""), text: STATUS[o.status] || o.status })))) : h("p", { class: "empty", text: "Du hast noch nichts online gekauft." })));
+    h("li", {}, h("div", {}, h("strong", { text: `${o.qty}× ${o.item_name}` }), h("div", { class: "hint", text: `${o.shop_name} · ${fmt(o.total)} LC · ${MODE[o.mode]}${o.address ? " · Adresse: " + o.address : ""} · ${fmtDate(o.created_at)}` })), h("span", { class: "tag " + (o.status === "done" ? "ok" : o.status === "failed" || o.status === "refunded" ? "bad" : ""), text: STATUS[o.status] || o.status })))) : h("p", { class: "empty", text: "Du hast noch nichts online gekauft." })));
 }
 
 // ---------------------------------------------------------------- Verwaltung (Besitzer, Mitbesitzer, Admins)
@@ -198,7 +209,9 @@ function shopPanel(s, cfg, items, byId, paint) {
       h("div", { class: "chips", role: "group", "aria-label": "Übergabe" }, chk("Lieferung", "deliver"), chk("Abholung", "pickup")),
       h("div", { class: "row" },
         h("button", { class: "btn btn-small" + (s.online ? "" : " btn-primary"), type: "button", text: s.online ? "Onlineshop abschalten" : "Onlineshop aktivieren", onclick: () => act(() => call("POST", url("update"), { online: !s.online }), s.online ? "Onlineshop ist aus." : "Onlineshop ist an.") }),
-        h("button", { class: "btn btn-small", type: "button", text: "Geld auszahlen …", onclick: () => payoutDialog(s, act, url) })),
+        h("button", { class: "btn btn-small", type: "button", text: "Geld auszahlen …", onclick: () => payoutDialog(s, act, url) }),
+        h("button", { class: "btn btn-small", type: "button", text: "Adresse …", onclick: () => formDialog("Adresse des Ladens", [{ id: "address", label: "Wo finden Kunden deinen Laden? (z. B. Koordinaten, leer = keine Angabe)", value: s.address || "" }], "Speichern", async (v) => { await call("POST", url("update"), { address: v.address || "" }); toast("Gespeichert."); await paint(); }) })),
+      h("p", { class: "hint", text: `Adresse des Ladens: ${s.address || "nicht angegeben"}` }),
       h("p", { class: "hint", text: `Onlineshop: ${cfg.fee} LC Gebühr pro Tag vom Ladenkonto. Ist das Konto leer, schaltet er sich von selbst ab. Auszahlung auf dein Konto mit ${s.taxEff} % Steuer an die Bank.` }),
       h("div", {}, h("strong", { text: "Mitbesitzer: " }), s.members.length ? s.members.map((n) => h("span", { class: "tag" }, n + " ", h("button", { class: "link-btn", type: "button", "aria-label": `${n} entfernen`, text: "×", onclick: () => act(() => call("POST", url("members"), { name: n, remove: true })) }))) : h("span", { class: "muted", text: "keine" }), " ",
         h("button", { class: "btn btn-small", type: "button", text: "Mitbesitzer hinzufügen …", onclick: () => formDialog("Mitbesitzer hinzufügen", [{ id: "name", label: "Minecraft-Name" }], "Hinzufügen", async (v) => { await call("POST", url("members"), { name: v.name }); toast("Hinzugefügt."); await paint(); }) })));
@@ -230,7 +243,7 @@ function shopPanel(s, cfg, items, byId, paint) {
 
   const open = s.orders.filter((o) => o.status === "paid" || o.status === "waiting");
   const orders = h("div", {}, h("h3", { text: `Bestellungen${open.length ? ` (${open.length} offen)` : ""}` }), s.orders.length ? h("ul", { class: "zlist" }, s.orders.map((o) =>
-    h("li", {}, h("div", {}, h("strong", { text: `${o.qty}× ${o.item_name} für ${o.buyer_name}` }), h("div", { class: "hint", text: `${fmt(o.total)} LC · ${MODE[o.mode]} · ${fmtDate(o.created_at)}` })),
+    h("li", {}, h("div", {}, h("strong", { text: `${o.qty}× ${o.item_name} für ${o.buyer_name}` }), h("div", { class: "hint", text: `${fmt(o.total)} LC · ${MODE[o.mode]}${o.address ? " · Adresse: " + o.address : ""} · ${fmtDate(o.created_at)}` })),
       h("div", { class: "row" }, h("span", { class: "tag " + (o.status === "done" ? "ok" : o.status === "failed" || o.status === "refunded" ? "bad" : ""), text: STATUS[o.status] || o.status }),
         o.status === "paid" ? [
           h("button", { class: "btn btn-small btn-primary", type: "button", text: o.mode === "delivery" ? "Geliefert" : "Abgeholt", onclick: () => act(() => call("POST", `/api/shop/${s.id}/order/${o.id}`, { action: "done" }), "Als erledigt markiert.") }),
