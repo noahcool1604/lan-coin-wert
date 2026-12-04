@@ -6,6 +6,8 @@ const NS = "http://www.w3.org/2000/svg";
 const el = (t, a = {}, ...k) => { const n = document.createElementNS(NS, t); for (const [x, v] of Object.entries(a)) n.setAttribute(x, String(v)); for (const c of k) if (c) n.append(c); return n; };
 const W = 900, H = 560;
 const STEPS = [1, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 50000];
+const PALETTE = { a: "#5d9c3f", b: "#3a5fcf", c: "#dbcf9a", d: "#7d7d7d", e: "#f4f8fa", f: "#2f6b2a", g: "#6b5230", h: "#7a5a3c", i: "#868080", j: "#9cc4f0", k: "#e8641a", l: "#b08a52", m: "#a05a3c", n: "#4a4a50", o: "#7a2e2e", p: "#9a9aa2", q: "#6f5a6f", r: "#d8d8d8", s: "#b8e0e8" };
+const RGB = Object.fromEntries(Object.entries(PALETTE).map(([c, v]) => [c, [parseInt(v.slice(1, 3), 16), parseInt(v.slice(3, 5), 16), parseInt(v.slice(5, 7), 16)]]));
 const DIMS = [["overworld", "Oberwelt"], ["nether", "Nether"], ["the_end", "Ende"]];
 
 export async function renderKarte(root) {
@@ -22,6 +24,31 @@ export async function renderKarte(root) {
   const view = { x: 0, z: 0, s: 0.5 };
   let dead = false;
   let timer = null;
+  let tick = 0;
+  const tiles = new Map(); // "tx,tz" -> Canvas (16x16 Felder)
+  let tileInfo = { step: 4, size: 64 };
+  const canvas = h("canvas", { width: W, height: H, class: "karte-canvas", "aria-hidden": "true" });
+  const ctx = canvas.getContext("2d");
+  const loadTiles = async () => {
+    try {
+      const d = await api.call("GET", "/api/maptiles", undefined, false);
+      tileInfo = { step: d.step, size: d.size };
+      for (const t of d.tiles) {
+        const cv = document.createElement("canvas");
+        cv.width = 16; cv.height = 16;
+        const c2 = cv.getContext("2d");
+        const img = c2.createImageData(16, 16);
+        for (let i = 0; i < 256; i++) {
+          const rgb = RGB[t.c[i]];
+          if (!rgb) continue;
+          img.data[i * 4] = rgb[0]; img.data[i * 4 + 1] = rgb[1]; img.data[i * 4 + 2] = rgb[2]; img.data[i * 4 + 3] = 255;
+        }
+        c2.putImageData(img, 0, 0);
+        tiles.set(t.tx + "," + t.tz, cv);
+      }
+      if (!dead) draw();
+    } catch { /* Karte geht auch ohne Gelände */ }
+  };
 
   const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, class: "karte-svg", role: "img", "aria-label": "Karte der Welt mit Läden, Orten und Spielern", tabindex: "0" });
   const info = h("div", { class: "karte-info", "aria-live": "polite" });
@@ -37,6 +64,7 @@ export async function renderKarte(root) {
   };
   const fit = () => {
     const p = pts();
+    if (dim === "overworld") for (const key of tiles.keys()) { const [tx, tz] = key.split(",").map(Number); p.push([tx * 64, tz * 64], [tx * 64 + 64, tz * 64 + 64]); }
     if (!p.length) { view.x = 0; view.z = 0; view.s = 0.5; return; }
     const xs = p.map((a) => a[0]), zs = p.map((a) => a[1]);
     const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
@@ -57,7 +85,21 @@ export async function renderKarte(root) {
     return node;
   };
 
+  function drawTerrain() {
+    ctx.clearRect(0, 0, W, H);
+    if (dim !== "overworld") return;
+    ctx.imageSmoothingEnabled = false;
+    const size = tileInfo.size * view.s;
+    for (const [key, cv] of tiles) {
+      const [tx, tz] = key.split(",").map(Number);
+      const px = X(tx * tileInfo.size), pz = Z(tz * tileInfo.size);
+      if (px > W || pz > H || px + size < 0 || pz + size < 0) continue;
+      ctx.drawImage(cv, px, pz, size + 0.5, size + 0.5);
+    }
+  }
+
   function draw() {
+    drawTerrain();
     while (svg.firstChild) svg.removeChild(svg.firstChild);
     svg.append(el("rect", { x: 0, y: 0, width: W, height: H, class: "karte-bg" }));
     const step = STEPS.find((s) => s * view.s >= 70) || STEPS[STEPS.length - 1];
@@ -146,23 +188,24 @@ export async function renderKarte(root) {
   root.append(
     h("section", { class: "panel" },
       h("h1", { text: "Karte" }),
-      h("p", { class: "lead", text: "Läden, Orte der Admins und – wenn du angemeldet bist – die Spieler live. Ein Laden erscheint hier, sobald sein Besitzer unter „Mein Laden“ einen Karten-Standort einträgt." }),
+      h("p", { class: "lead", text: "Läden, Orte der Admins und – wenn du angemeldet bist – die Spieler live. Das Gelände füllt sich von selbst, während Spieler die Welt erkunden. Ein Laden erscheint hier, sobald sein Besitzer unter „Mein Laden“ einen Karten-Standort einträgt." }),
       h("div", { class: "row" }, dimSel,
         h("button", { class: "btn btn-small", type: "button", text: "Näher", onclick: () => zoom(1.4) }),
         h("button", { class: "btn btn-small", type: "button", text: "Weiter weg", onclick: () => zoom(1 / 1.4) }),
         h("button", { class: "btn btn-small", type: "button", text: "Alles zeigen", onclick: () => { fit(); draw(); } }), coord),
-      h("div", { class: "karte" }, svg),
+      h("div", { class: "karte" }, canvas, svg),
       h("p", { class: "legend" }, h("i", { class: "sym sym-shop" }), " Laden  ", h("i", { class: "sym sym-poi" }), " Ort  ", h("i", { class: "sym sym-player" }), " Spieler"),
       info),
     h("section", { class: "panel" }, list));
   show("Tipp", ["Ziehen verschiebt die Karte, das Mausrad zoomt. Tippe auf einen Punkt für Details."]);
   fit(); draw(); paintList();
+  loadTiles();
 
   const refresh = async () => {
     if (dead) return;
-    try { const d = await api.call("GET", "/api/map"); data = d; draw(); if (!list.querySelector("button:focus")) paintList(); } catch { /* beim nächsten Mal */ }
+    try { const d = await api.call("GET", "/api/map"); data = d; if (++tick % 10 === 0) await loadTiles(); draw(); if (!list.querySelector("button:focus")) paintList(); } catch { /* beim nächsten Mal */ }
     if (!dead) timer = setTimeout(refresh, 6000);
   };
-  if (data.loggedIn) timer = setTimeout(refresh, 6000);
+  timer = setTimeout(refresh, 6000);
   return () => { dead = true; clearTimeout(timer); };
 }

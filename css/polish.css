@@ -27,10 +27,11 @@
 .cartlist .cheaper { color: var(--ok); font-weight: 700; }
 
 /* Karte */
-.karte { background: #000; padding: 3px; margin: .75rem 0; }
+.karte { background: #1b2a3f; padding: 3px; margin: .75rem 0; position: relative; box-shadow: 0 0 0 3px #000; }
+.karte-canvas { position: absolute; left: 3px; top: 3px; width: calc(100% - 6px); height: calc(100% - 6px); image-rendering: pixelated; pointer-events: none; }
 .karte-svg { width: 100%; height: auto; display: block; touch-action: none; cursor: grab; user-select: none; }
 .karte-svg:active { cursor: grabbing; }
-.karte-bg { fill: #1b2a3f; }
+.karte-bg { fill: none; }
 .karte-grid { stroke: #ffffff; stroke-opacity: .08; }
 .karte-axis { stroke: #f2b134; stroke-opacity: .45; }
 .karte-lbl { fill: #9fb0cc; font-size: 11px; }
@@ -56,3 +57,45 @@
 
 /* App-Installation */
 .install-btn { margin-left: .5rem; }
+
+/* ---------- Handy ---------- */
+@media (max-width: 40rem) {
+  html { -webkit-tap-highlight-color: transparent; }
+  main { padding: 1rem .6rem 2.5rem; }
+  .panel { padding: 1rem .85rem; }
+  .top-inner { padding: .4rem .6rem; gap: .25rem; }
+  .brand { font-size: 1.2rem; }
+  .brand img { width: 32px; height: 32px; }
+  #nav { width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; gap: 0; }
+  #nav::-webkit-scrollbar { display: none; }
+  #nav a, #nav button { flex: 0 0 auto; padding: .7rem .7rem; font-size: 1rem; white-space: nowrap; }
+  .subtabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: .3rem; }
+  .subtabs::-webkit-scrollbar { display: none; }
+  .subtabs .chip { flex: 0 0 auto; white-space: nowrap; }
+  input, select, textarea { font-size: 16px; }
+  .btn, .chip, .btn-small { min-height: 44px; }
+  .row { flex-wrap: wrap; }
+  .row-end { justify-content: stretch; }
+  .row-end .btn { flex: 1 1 auto; }
+  .history li, .zlist li, .cartlist li { flex-wrap: wrap; gap: .4rem .75rem; }
+  .stockedit { width: 100%; }
+  .stockedit label { flex: 1 1 8rem; }
+  .numin, .numin.wide { width: 100%; max-width: 9rem; }
+  .shophead { gap: .4rem; }
+  .stats-grid { grid-template-columns: 1fr 1fr; }
+  .admin-cards { grid-template-columns: 1fr; }
+  .sidenav { overflow-x: auto; flex-wrap: nowrap; padding-bottom: .3rem; }
+  .sidenav .chip, .sidenav .btn { flex: 0 0 auto; white-space: nowrap; }
+  .sidehead { display: none; }
+  .table-wrap { margin-left: -.5rem; margin-right: -.5rem; }
+  .karte-svg { cursor: default; }
+  .rank li { gap: .5rem; }
+  dialog { max-width: calc(100vw - .75rem); max-height: calc(100vh - 1rem); overflow-y: auto; }
+  .slot-grid { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); }
+  .foot { padding-left: .75rem; padding-right: .75rem; }
+}
+@media (max-width: 24rem) { .stats-grid { grid-template-columns: 1fr; } }
+@supports (padding: max(0px)) {
+  .top-inner, main, .foot { padding-left: max(.6rem, env(safe-area-inset-left)); padding-right: max(.6rem, env(safe-area-inset-right)); }
+  body { padding-bottom: env(safe-area-inset-bottom); }
+}
