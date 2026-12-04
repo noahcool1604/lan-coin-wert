@@ -11,6 +11,7 @@ import { renderCart, cartCount } from "./cart.js";
 import { renderKarte } from "./karte.js";
 import { renderRuhm } from "./hof.js";
 import { setLive } from "./live.js";
+import { renderLeitstelle, startPager } from "./leitstelle.js";
 import { renderDienste, renderWirtschaft, renderRechner, renderListe, featureOverview } from "./pages.js";
 
 const main = document.getElementById("main");
@@ -27,6 +28,7 @@ const TABS = [
   ["laeden", "#/laeden", "Läden", "Läden – LAN-Coin Wert"],
   ["karte", "#/karte", "Karte", "Karte – LAN-Coin Wert"],
   ["ruhm", "#/ruhmeshalle", "Ruhmeshalle", "Ruhmeshalle – LAN-Coin Wert"],
+  ["leitstelle", "#/leitstelle", "Leitstelle", "Leitstelle – LAN-Coin Wert"],
 ];
 let curName = "list";
 
@@ -81,6 +83,7 @@ async function route() {
   else if (name === "laeden") await renderLaeden(main, hash.split("/")[2] || "");
   else if (name === "karte") cleanup = await renderKarte(main);
   else if (name === "ruhm") await renderRuhm(main);
+  else if (name === "leitstelle") cleanup = await renderLeitstelle(main);
   else if (name === "warenkorb") await renderCart(main);
   else if (name === "benachr") await renderNotifs(main);
   else if (name === "liste") await renderListe(main, hash.slice(8).replace(/[^a-f0-9]/g, ""));
@@ -115,6 +118,7 @@ await Promise.all([loadIconData(), atlasReady]);
 route();
 startStatus();
 startNotifPoll();
+startPager();
 
 if ("serviceWorker" in navigator) {
   const reg = () => navigator.serviceWorker.register("sw.js").catch(() => {});
