@@ -149,3 +149,8 @@
 /* Karte: Gelände liegt unter Namen und Punkten (das absolut positionierte Canvas lag sonst über dem SVG) */
 .karte-canvas { z-index: 0; }
 .karte-svg { position: relative; z-index: 1; }
+
+/* Karte: Live-Anzeige */
+.karte-live { background: rgba(0, 0, 0, .65); color: #7be37b; font-size: .8rem; padding: .3rem .5rem; white-space: nowrap; }
+.karte-live.is-warn { color: #f2c230; }
+.karte-live.is-off { color: #ff6b6b; }
