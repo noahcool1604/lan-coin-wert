@@ -19,12 +19,16 @@ export async function renderAdminPleite(root) {
     const save = h("button", { class: "btn btn-small btn-primary", type: "button", text: "Grenze speichern", onclick: async () => {
       try { await api.call("POST", "/api/admin/pleite", { limit: Number(lim.value) }); toast("Gespeichert."); load(); } catch (e) { toast(e.message, "bad"); }
     } });
+    const mode = h("select", { id: "pl-mode" }, h("option", { value: "hold", text: "Am Einzahlblock festhalten (kann dort einzahlen)" }), h("option", { value: "kick", text: "Aus dem Spiel werfen" }));
+    mode.value = d.mode || "hold";
+    mode.addEventListener("change", async () => { try { await api.call("POST", "/api/admin/pleite", { mode: mode.value }); toast("Gespeichert."); } catch (e) { toast(e.message, "bad"); load(); } });
     const bankrupt = d.players.filter((p) => p.bankrupt);
     box.append(
       h("section", { class: "panel" }, h("h1", { text: "Pleite-Sperre" }),
-        h("p", { class: "lead", text: `Wer ${fmt(d.limit)} Coins oder mehr im Minus ist, wird aus dem Spiel geworfen und kann nicht wieder beitreten, bis das Konto besser steht. Admins sind ausgenommen.` }),
+        h("p", { class: "lead", text: `Wer ${fmt(d.limit)} Coins oder mehr im Minus ist, kann nicht mehr spielen, bis das Konto besser steht: Je nach Einstellung wird der Spieler am Einzahlblock festgehalten oder aus dem Spiel geworfen. Admins sind ausgenommen.` }),
         h("div", { class: "field" }, h("label", { class: "check", for: "pl-on" }, on, " Pleite-Sperre einschalten")),
         h("div", { class: "field" }, h("label", { for: "pl-lim", text: "Sperre ab diesem Minus (Coins)" }), h("div", { class: "row" }, lim, save)),
+        h("div", { class: "field" }, h("label", { for: "pl-mode", text: "Was passiert mit Pleite-Spielern?" }), mode),
         h("p", { class: "hint", text: "Die Grenze sollte zum Überziehungsrahmen am Geldautomaten passen. Der Server prüft alle paar Sekunden, ob der Server Kontostände meldet." })),
       h("section", { class: "panel" }, h("h2", { text: `Gesperrt (${bankrupt.length})` }),
         bankrupt.length ? h("ul", { class: "history" }, bankrupt.map((p) => h("li", {}, h("div", {}, h("strong", { text: p.name }), h("div", { class: "hint", text: `Kontostand ${fmt(p.balance)}${p.online ? " · gerade im Spiel" : ""}${p.free ? " · Sperre aufgehoben" : ""}` })),
