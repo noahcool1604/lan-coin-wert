@@ -95,12 +95,28 @@ export async function renderLeitstelle(root) {
     clear(box);
     const mine = d.services.filter((s) => s.mine);
     box.append(h("section", { class: "panel" }, h("h1", { text: "Leitstelle" }),
-      h("p", { class: "lead", text: d.member ? `Du gehörst zu: ${mine.map((s) => SVC[s.id]).join(", ")}. Neue Notrufe piepsen hier und im Spiel.` : "Du gehörst keinem Dienst an. Ein Admin kann dich zuweisen. Notrufe setzt du im Spiel mit !notruf ab." }),
+      h("p", { class: "lead", text: d.member ? `Du gehörst zu: ${mine.map((s) => SVC[s.id]).join(", ")}. Neue Notrufe piepsen hier und im Spiel.` : "Du gehörst keinem Dienst an. Ein Admin kann dich zuweisen. Notrufe setzt du hier unten oder im Spiel mit !notruf ab." }),
       h("div", { class: "row" },
         h("button", { class: "btn btn-small", type: "button", text: soundOn() ? "Ton: an" : "Ton: aus", onclick: () => { setSound(!soundOn()); if (soundOn()) beepPager(1); paint(d); } }),
         h("button", { class: "btn btn-small", type: "button", text: "Piepser testen", onclick: () => beepPager(2) }),
         window.Notification && Notification.permission !== "granted" ? h("button", { class: "btn btn-small", type: "button", text: "Mitteilungen erlauben", onclick: async () => { try { await Notification.requestPermission(); } catch { /* egal */ } paint(d); } }) : null),
       h("p", { class: "hint", text: "Der Ton startet erst, nachdem du die Seite einmal angetippt hast (Browser-Regel). Sprachfunk gibt es nicht, nur Ton und Text." })));
+    const sel = new Set();
+    const err = h("p", { class: "error-text", role: "alert" });
+    const txt = h("input", { id: "nr-text", type: "text", maxlength: "160", autocomplete: "off", placeholder: "z. B. Feuer am Marktplatz" });
+    const send = h("button", { class: "btn btn-primary", type: "button", text: "Notruf absetzen" });
+    send.addEventListener("click", async () => {
+      err.textContent = ""; send.disabled = true;
+      try {
+        const r = await api.call("POST", "/api/leitstelle/alarm", { action: "call", svcs: [...sel], text: txt.value.trim() });
+        toast(r.located ? "Notruf mit deiner Position abgesetzt." : "Notruf abgesetzt, aber deine Position ist unbekannt. Geh dafür online ins Spiel.");
+        txt.value = ""; sel.clear(); await load();
+      } catch (e) { err.textContent = e.message; send.disabled = false; }
+    });
+    box.append(h("section", { class: "panel" }, h("h2", { text: "Notruf absetzen" }),
+      h("p", { class: "hint", text: "Für alle ohne Piepser: Der Notruf geht mit deiner aktuellen Position im Spiel an den Dienst, sofern du online bist." }),
+      h("fieldset", { class: "field" }, h("legend", { text: "Welcher Dienst?" }), Object.entries(SVC).map(([k, v]) => h("label", { class: "check" }, h("input", { type: "checkbox", onchange: (ev) => (ev.target.checked ? sel.add(k) : sel.delete(k)) }), ` ${ICON[k]} ${v}`))),
+      h("div", { class: "field" }, h("label", { for: "nr-text", text: "Was ist passiert?" }), txt), err, h("div", { class: "row" }, send)));
     const list = d.alarms;
     box.append(h("section", { class: "panel" }, h("h2", { text: "Einsätze" }),
       list.length ? h("ul", { class: "history alarms" }, list.map((a) => h("li", { class: "alarm alarm-" + a.status },
@@ -122,7 +138,7 @@ export async function renderLeitstelle(root) {
     catch (e) { clear(box); box.append(h("section", { class: "panel" }, h("p", { class: "error-text", role: "alert", text: e.message }))); }
   }
   await load();
-  const loop = () => { tm = setTimeout(async () => { if (!document.hidden && !document.querySelector("dialog[open]")) await load(); if (!dead) loop(); }, 5000); };
+  const loop = () => { tm = setTimeout(async () => { if (!document.hidden && !document.querySelector("dialog[open]") && !box.contains(document.activeElement)) await load(); if (!dead) loop(); }, 5000); };
   loop();
   return () => { dead = true; clearTimeout(tm); };
 }
