@@ -145,3 +145,7 @@
 .nr-coords input { width: 7rem; }
 
 .top-inner .notruf-fab { position: static; margin-right: .75rem; padding: .4rem .8rem; flex: none; }
+
+/* Karte: Gelände liegt unter Namen und Punkten (das absolut positionierte Canvas lag sonst über dem SVG) */
+.karte-canvas { z-index: 0; }
+.karte-svg { position: relative; z-index: 1; }
