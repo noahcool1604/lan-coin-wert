@@ -29,7 +29,9 @@ export function beepPager(times = 4) {
 for (const ev of ["pointerdown", "keydown"]) window.addEventListener(ev, () => { if (!audio) ctxAudio(); else if (audio.state === "suspended") audio.resume(); }, { passive: true });
 
 // ---------- Piepser (auf jeder Seite, nur für Mitglieder)
-let pagerBox = null, seen = null, timer = null, last = null;
+let pagerBox = null, seen = null, timer = null, last = null, leitMember = false;
+export const isLeitMember = () => leitMember;
+function setMember(v) { if (v !== leitMember) { leitMember = v; window.dispatchEvent(new Event("lc-leit")); } }
 function drawPager(open) {
   if (!open.length) { if (pagerBox) { pagerBox.remove(); pagerBox = null; } return; }
   if (!pagerBox) { pagerBox = h("a", { class: "pager", href: "#/leitstelle", role: "alert" }); document.body.append(pagerBox); }
@@ -38,10 +40,11 @@ function drawPager(open) {
   pagerBox.append(h("div", { class: "pager-led", "aria-hidden": "true" }), h("div", { class: "pager-lcd" }, h("strong", { text: `${ICON[a.svc]} ${SVC[a.svc]}` }), h("div", { text: `${a.caller}: ${a.text}`.slice(0, 80) }), open.length > 1 ? h("div", { class: "hint", text: `+ ${open.length - 1} weitere` }) : null));
 }
 async function pagerPoll() {
-  if (!session.get()) { drawPager([]); seen = null; return; }
+  if (!session.get()) { drawPager([]); seen = null; setMember(false); return; }
   try {
     const d = await api.call("GET", "/api/leitstelle");
     last = d;
+    setMember(!!d.member);
     const open = d.alarms.filter((a) => a.status === "open");
     drawPager(d.member ? open : []);
     if (!d.member) return;
@@ -134,7 +137,9 @@ export function notrufDialog(after) {
 // Roter Notruf-Knopf, auf jeder Seite
 export function mountNotrufButton() {
   if (document.getElementById("notruf-fab")) return;
-  document.body.append(h("button", { id: "notruf-fab", class: "notruf-fab", type: "button", text: "Notruf", "aria-label": "Notruf absetzen", onclick: () => notrufDialog() }));
+  const b = h("button", { id: "notruf-fab", class: "notruf-fab", type: "button", text: "Notruf", "aria-label": "Notruf absetzen", onclick: () => notrufDialog() });
+  const top = document.querySelector(".top-inner");
+  if (top) top.prepend(b); else document.body.append(b);
 }
 
 // ---------- Seite
@@ -168,6 +173,12 @@ export async function renderLeitstelle(root) {
   const act = async (fn, msg) => { try { await fn(); if (msg) toast(msg); await load(); } catch (e) { toast(e.message, "bad"); } };
   function paint(d) {
     clear(box);
+    if (!d.member) {
+      box.append(h("section", { class: "panel" }, h("h1", { text: "Notruf" }),
+        h("p", { class: "lead", text: "Die Leitstelle ist nur für Mitglieder von Feuerwehr, Rettungsdienst, Polizei und DLRG. Einen Notruf kannst du trotzdem jederzeit absetzen." }),
+        h("div", { class: "row" }, h("button", { class: "btn btn-primary", type: "button", text: "Notruf absetzen …", onclick: () => notrufDialog() }))));
+      return;
+    }
     const mine = d.services.filter((s) => s.mine);
     box.append(h("section", { class: "panel" }, h("h1", { text: "Leitstelle" }),
       h("p", { class: "lead", text: d.member ? `Du gehörst zu: ${mine.map((s) => SVC[s.id]).join(", ")}. Neue Notrufe piepsen hier und im Spiel.` : "Du gehörst keinem Dienst an. Ein Admin kann dich zuweisen. Notrufe setzt du hier unten oder im Spiel mit !notruf ab." }),

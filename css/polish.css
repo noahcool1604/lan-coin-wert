@@ -143,3 +143,5 @@
 .notruf-dialog .check { display: flex; gap: .5rem; align-items: center; padding: .3rem 0; min-height: 2.25rem; }
 .nr-coords { flex-wrap: wrap; margin-top: .4rem; }
 .nr-coords input { width: 7rem; }
+
+.top-inner .notruf-fab { position: static; margin-right: .75rem; padding: .4rem .8rem; flex: none; }
