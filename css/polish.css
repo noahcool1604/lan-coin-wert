@@ -131,3 +131,15 @@
 .alarm-open { border-left: 4px solid #e5484d; padding-left: .6rem; }
 .alarm-claimed { border-left: 4px solid #f2c230; padding-left: .6rem; }
 .alarm-done { opacity: .65; }
+
+/* Notruf-Knopf und Dialog */
+.notruf-fab { position: fixed; left: 12px; bottom: 12px; z-index: 49; padding: .7rem 1rem; font: inherit; font-weight: 700; color: #fff; background: #c4232c; border: 0; cursor: pointer;
+  box-shadow: inset 2px 2px 0 #ff6b72, inset -2px -2px 0 #7a1016, 0 0 0 2px #000; }
+.notruf-fab:hover { background: #d92d37; }
+.notruf-fab:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.notruf-dialog { max-width: min(34rem, 94vw); }
+.notruf-dialog fieldset { border: 0; padding: 0; margin: 0 0 1rem; }
+.notruf-dialog legend { font-weight: 700; margin-bottom: .35rem; padding: 0; }
+.notruf-dialog .check { display: flex; gap: .5rem; align-items: center; padding: .3rem 0; min-height: 2.25rem; }
+.nr-coords { flex-wrap: wrap; margin-top: .4rem; }
+.nr-coords input { width: 7rem; }

@@ -11,7 +11,7 @@ import { renderCart, cartCount } from "./cart.js";
 import { renderKarte } from "./karte.js";
 import { renderRuhm } from "./hof.js";
 import { setLive } from "./live.js";
-import { renderLeitstelle, startPager } from "./leitstelle.js";
+import { renderLeitstelle, startPager, mountNotrufButton } from "./leitstelle.js";
 import { renderDienste, renderWirtschaft, renderRechner, renderListe, featureOverview } from "./pages.js";
 
 const main = document.getElementById("main");
@@ -30,6 +30,16 @@ const TABS = [
   ["ruhm", "#/ruhmeshalle", "Ruhmeshalle", "Ruhmeshalle – LAN-Coin Wert"],
   ["leitstelle", "#/leitstelle", "Leitstelle", "Leitstelle – LAN-Coin Wert"],
 ];
+// Hauptmenü: jede Gruppe ist ein eigener Menüpunkt, ihre Unterseiten stehen darunter.
+const GROUPS = [
+  ["Preise", ["list", "rechner"]],
+  ["Läden", ["laeden"]],
+  ["Welt", ["karte", "ruhm"]],
+  ["Server", ["dienste", "wirtschaft"]],
+  ["Leitstelle", ["leitstelle"]],
+];
+const tabOf = (n) => TABS.find(([x]) => x === n);
+const groupOf = (n) => GROUPS.find(([, ns]) => ns.includes(n));
 let curName = "list";
 
 function currentUser() {
@@ -41,8 +51,8 @@ function drawNav(route) {
   clear(nav);
   const u = currentUser();
   const link = (href, text, active) => h("a", { href, text, "aria-current": active ? "page" : undefined });
-  const isPreise = TABS.some(([n]) => n === route);
-  nav.append(link("#/", "Preise", isPreise), link("#/konto", u ? "Mein Konto" : "Anmelden", route === "konto"));
+  for (const [label, ns] of GROUPS) nav.append(link(tabOf(ns[0])[1], label, ns.includes(route)));
+  nav.append(link("#/konto", u ? "Mein Konto" : "Anmelden", route === "konto"));
   if (cartCount() > 0) nav.append(h("a", { href: "#/warenkorb", text: `Warenkorb (${cartCount()})`, "aria-current": route === "warenkorb" ? "page" : undefined }));
   if (u) { const a = h("a", { href: "#/benachrichtigungen", text: "Benachrichtigungen", "aria-current": route === "benachr" ? "page" : undefined }); nav.append(a); setBadge(badgeCount()); }
   clear(footAdmin);
@@ -50,10 +60,12 @@ function drawNav(route) {
 }
 
 function tabBar(route) {
+  const g = groupOf(route);
+  if (!g || g[1].length < 2) return document.createDocumentFragment();
   return h(
     "div",
-    { class: "chips subtabs", role: "navigation", "aria-label": "Preise" },
-    TABS.map(([n, href, text]) => h("a", { class: "chip", href, text, "aria-current": n === route ? "page" : undefined, "aria-pressed": String(n === route) }))
+    { class: "chips subtabs", role: "navigation", "aria-label": g[0] },
+    g[1].map(tabOf).map(([n, href, text]) => h("a", { class: "chip", href, text, "aria-current": n === route ? "page" : undefined, "aria-pressed": String(n === route) }))
   );
 }
 
@@ -119,6 +131,7 @@ route();
 startStatus();
 startNotifPoll();
 startPager();
+mountNotrufButton();
 
 if ("serviceWorker" in navigator) {
   const reg = () => navigator.serviceWorker.register("sw.js").catch(() => {});
