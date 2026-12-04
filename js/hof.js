@@ -37,6 +37,10 @@ export async function renderRuhm(root) {
     h("div", { class: "two" },
       ranking("Die meisten Tode", d.deaths, "Tode", "Noch niemand gestorben."),
       ranking("Kartenlesegerät-Killer", d.readerKills, "Opfer", "Noch niemand wurde mit dem Kartenlesegerät erledigt.")),
+    h("div", { class: "two" },
+      ranking("Die meisten Spieler-Kills", d.killers || [], "Kills", "Noch niemand hat einen anderen Spieler erledigt."),
+      ranking("Meistgejagt", d.prey || [], "Mal erledigt", "Noch niemand wurde von einem Spieler erledigt.")),
+    ranking("Häufigste Todesursachen", (d.causes || []).map((c) => ({ name: CAUSE[c.name] || c.name, n: c.n })), "Tode", "Noch keine Todesursachen."),
     h("section", { class: "panel" }, h("h2", { text: "Zuletzt gestorben" }),
       d.recent.length ? h("ul", { class: "history" }, d.recent.map((r) => h("li", {}, h("div", {}, h("strong", { text: story(r) }), h("div", { class: "hint", text: fmtDate(r.ts) }))))) : h("p", { class: "empty", text: "Noch keine Einträge." })));
 }
