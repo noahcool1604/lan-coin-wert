@@ -5,6 +5,7 @@ import { renderZentrale } from "./zentrale.js";
 import { renderAdmin } from "./admin.js";
 import { renderAdminShops, renderAdminDevices } from "./shops.js";
 import { renderAdminAudit } from "./auditlog.js";
+import { renderAdminPleite } from "./pleite.js";
 
 const GROUPS = [
   ["", [["start", "Start", "Überblick und Abkürzungen."]]],
@@ -22,6 +23,7 @@ const GROUPS = [
     ["laeden", "Läden & Gericht", "Läden anlegen und bearbeiten, Gerichtstermine abarbeiten."],
     ["preise", "Preise & Einträge", "Item-Preise und Katalog pflegen."],
     ["geraete", "Geräte", "Kartenlesegeräte, Gebühren und Einzahl-Blöcke."],
+    ["pleite", "Pleite-Sperre", "Wer zu weit im Minus ist, kann nicht mehr spielen. Sperre einstellen und aufheben."],
   ]],
   ["Kontrolle", [["protokoll", "Protokoll", "Wer hat wann was geändert? Mit Suche."]]],
 ];
@@ -69,7 +71,7 @@ export async function renderAdminHub(root) {
     const holder = h("div");
     body.append(holder);
     const c = sec === "start" ? await start(holder)
-      : ["laeden", "geraete", "protokoll"].includes(sec) ? await ({ laeden: renderAdminShops, geraete: renderAdminDevices, protokoll: renderAdminAudit }[sec])(holder).catch((e) => { holder.append(h("p", { class: "error-text", role: "alert", text: e.message })); })
+      : ["laeden", "geraete", "protokoll", "pleite"].includes(sec) ? await ({ laeden: renderAdminShops, geraete: renderAdminDevices, protokoll: renderAdminAudit, pleite: renderAdminPleite }[sec])(holder).catch((e) => { holder.append(h("p", { class: "error-text", role: "alert", text: e.message })); })
       : sec === "preise" ? await renderAdmin(holder, { embedded: true })
       : await renderZentrale(holder, { embedded: true, sidebar: true, tab: sec });
     if (my !== token) { if (typeof c === "function") c(); return; }
