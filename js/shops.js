@@ -73,14 +73,14 @@ export function buyDialog(shop, it, entry) {
     let mode = modes[0];
     const total = h("p", { class: "calc-total" });
     const err = h("p", { class: "error-text", role: "alert" });
-    const upd = () => { const n = Math.max(1, Math.floor(Number(qty.value) || 1)); total.textContent = `Gesamt: ${fmt(n * entry.price)} LC`; };
+    const upd = () => { const n = Math.max(1, Math.floor(Number(qty.value) || 1)); const sub = n * entry.price, extra = mode === "delivery" && (shop.delPct || shop.delMin) ? Math.max(shop.delMin || 0, Math.round(sub * (shop.delPct || 0) / 100)) : 0; total.textContent = `Gesamt: ${fmt(sub + extra)} LC` + (extra ? ` (davon ${fmt(extra)} LC Lieferaufpreis)` : "") + (entry.store && entry.store !== entry.price ? ` · Preis im Laden: ${fmt(entry.store)} LC pro Stück` : ""); };
     qty.addEventListener("input", upd);
     upd();
     const addr = h("input", { id: "buy-addr", type: "text", maxlength: "120", placeholder: "z. B. Koordinaten oder dein Haus", autocomplete: "off" });
     const where = h("div");
     const showWhere = () => {
       clear(where);
-      if (mode === "delivery") where.append(h("div", { class: "field" }, h("label", { for: "buy-addr", text: "Lieferadresse" }), addr));
+      if (mode === "delivery") where.append(h("div", { class: "field" }, h("label", { for: "buy-addr", text: "Lieferadresse" }), addr), (shop.delPct || shop.delMin) ? h("p", { class: "hint", text: `Lieferaufpreis: ${shop.delPct || 0} % vom Warenwert, mindestens ${shop.delMin || 0} LC. Wird beim Kauf zusätzlich abgebucht.` }) : null);
       else where.append(h("p", { class: "hint", text: shop.address ? `Abholadresse: ${shop.address}` : "Der Laden hat keine Abholadresse angegeben. Frag den Besitzer." }));
     };
     const radios = h("div", { class: "chips", role: "radiogroup", "aria-label": "Übergabe" }, modes.map((m) =>
@@ -131,7 +131,7 @@ export function itemShops(it) {
     if (!list.length) return;
     box.append(h("h3", { text: "Verfügbar in Läden" }), h("ul", { class: "zlist" }, list.map((e) => {
       const canBuy = e.s.online && e.price;
-      return h("li", {}, h("div", {}, h("strong", {}, dot(e.s.color), " " + e.s.name), h("div", { class: "hint", text: `${fmt(e.qty)} auf Lager${e.price ? ` · ${fmt(e.price)} LC pro Stück` : ""}${e.s.online ? "" : " · nur im Laden"}` })),
+      return h("li", {}, h("div", {}, h("strong", {}, dot(e.s.color), " " + e.s.name), h("div", { class: "hint", text: `${fmt(e.qty)} auf Lager${e.price ? ` · online ${fmt(e.price)} LC pro Stück` : ""}${e.store && e.store !== e.price ? ` · im Laden ${fmt(e.store)} LC` : ""}${e.s.online ? "" : " · nur im Laden"}` })),
         canBuy ? h("button", { class: "btn btn-small btn-primary", type: "button", text: "Kaufen", onclick: () => buyDialog(e.s, it, e) }) : null);
     })));
   };
@@ -220,8 +220,14 @@ function shopPanel(s, cfg, items, byId, paint) {
       h("div", { class: "row" },
         h("button", { class: "btn btn-small" + (s.online ? "" : " btn-primary"), type: "button", text: s.online ? "Onlineshop abschalten" : "Onlineshop aktivieren", onclick: () => act(() => call("POST", url("update"), { online: !s.online }), s.online ? "Onlineshop ist aus." : "Onlineshop ist an.") }),
         h("button", { class: "btn btn-small", type: "button", text: "Geld auszahlen …", onclick: () => payoutDialog(s, act, url) }),
+        h("button", { class: "btn btn-small", type: "button", text: "Löhne auszahlen …", onclick: () => wagesDialog(s, act, url) }),
+        h("button", { class: "btn btn-small", type: "button", text: "Lieferkosten …", onclick: () => formDialog("Lieferkosten", [
+          { id: "pct", label: "Lieferaufpreis in % vom Warenwert (0 bis 200)", type: "number", value: s.delPct || 0 },
+          { id: "min", label: "Mindestliefergebühr in LC (gilt, wenn der Aufpreis kleiner ist)", type: "number", value: s.delMin || 0 }], "Speichern",
+          async (v) => { await call("POST", url("update"), { delPct: Math.floor(Number(v.pct) || 0), delMin: Math.floor(Number(v.min) || 0) }); toast("Gespeichert."); await paint(); }) }),
         h("button", { class: "btn btn-small", type: "button", text: "Adresse …", onclick: () => formDialog("Adresse des Ladens", [{ id: "address", label: "Wo finden Kunden deinen Laden? (z. B. Koordinaten, leer = keine Angabe)", value: s.address || "" }], "Speichern", async (v) => { await call("POST", url("update"), { address: v.address || "" }); toast("Gespeichert."); await paint(); }) })),
       h("p", { class: "hint", text: `Adresse des Ladens: ${s.address || "nicht angegeben"}` }),
+      h("p", { class: "hint", text: s.delPct || s.delMin ? `Lieferkosten: ${s.delPct || 0} % Aufpreis, mindestens ${s.delMin || 0} LC (nur bei Lieferung).` : "Lieferkosten: keine. Unter „Lieferkosten …“ kannst du Aufpreis und Mindestgebühr festlegen." }),
       h("div", { class: "row" },
         h("button", { class: "btn btn-small", type: "button", text: "Karten-Standort …", onclick: () => formDialog("Standort auf der Karte", [{ id: "locx", label: "X-Koordinate (leer lassen = nicht auf der Karte zeigen)", value: s.locx ?? "" }, { id: "locz", label: "Z-Koordinate", value: s.locz ?? "" }], "Speichern", async (v) => { await call("POST", url("update"), { locx: v.locx === "" ? null : v.locx, locz: v.locz === "" ? null : v.locz }); toast("Gespeichert."); await paint(); }) }),
         h("span", { class: "hint", text: s.locx == null ? "Noch nicht auf der Karte." : `Auf der Karte bei X ${s.locx}, Z ${s.locz}` })),
@@ -235,10 +241,11 @@ function shopPanel(s, cfg, items, byId, paint) {
     const it = byId.get(r.item);
     if (!it) return;
     const q = h("input", { type: "number", min: "0", step: "1", value: String(r.qty), "aria-label": `Bestand ${it.name}`, class: "numin" });
-    const p = h("input", { type: "number", min: "1", step: "1", value: r.price ?? "", placeholder: "kein Kauf", "aria-label": `Preis ${it.name}`, class: "numin wide" });
+    const p = h("input", { type: "number", min: "1", step: "1", value: r.price ?? "", placeholder: "kein Kauf", "aria-label": `Online-Preis ${it.name}`, class: "numin wide" });
+    const sp = h("input", { type: "number", min: "1", step: "1", value: r.store ?? "", placeholder: "wie online", "aria-label": `Ladenpreis ${it.name}`, class: "numin wide" });
     stock.append(h("li", {}, h("div", { class: "itemrow" }, h("div", { class: "slot mini-slot", "aria-hidden": "true" }, texNode(it, "ico")), h("strong", { text: it.name })),
-      h("div", { class: "stockedit" }, h("label", {}, "Bestand ", q), h("label", {}, "Preis (LC) ", p),
-        h("button", { class: "btn btn-small", type: "button", text: "Speichern", onclick: () => act(() => call("POST", url("stock"), { item: r.item, qty: Math.floor(Number(q.value)), price: p.value === "" ? null : Number(p.value) }), "Gespeichert.") }),
+      h("div", { class: "stockedit" }, h("label", {}, "Bestand ", q), h("label", {}, "Online-Preis (LC) ", p), h("label", {}, "Ladenpreis (LC) ", sp),
+        h("button", { class: "btn btn-small", type: "button", text: "Speichern", onclick: () => act(() => call("POST", url("stock"), { item: r.item, qty: Math.floor(Number(q.value)), price: p.value === "" ? null : Number(p.value), storePrice: sp.value === "" ? null : Number(sp.value) }), "Gespeichert.") }),
         h("button", { class: "btn btn-small btn-danger", type: "button", text: "Entfernen", onclick: async () => { if (await confirmDialog({ title: "Eintrag entfernen?", message: `${it.name} aus dem Laden entfernen?`, confirmText: "Entfernen", danger: true })) act(() => call("POST", url("stock"), { item: r.item, remove: true })); } }))));
   });
 
@@ -263,6 +270,33 @@ function shopPanel(s, cfg, items, byId, paint) {
           h("button", { class: "btn btn-small btn-danger", type: "button", text: "Stornieren", onclick: async () => { if (await confirmDialog({ title: "Bestellung stornieren?", message: `${fmt(o.total)} LC gehen vom Ladenkonto zurück an ${o.buyer_name}.`, confirmText: "Stornieren und erstatten", danger: true })) act(() => call("POST", `/api/shop/${s.id}/order/${o.id}`, { action: "refund" }), "Erstattung läuft."); } })] : null)))) : h("p", { class: "empty", text: "Noch keine Online-Bestellungen." }));
 
   return h("section", { class: "panel shoppanel" }, head, ...own, h("h3", { text: "Bestand" }), stock.children.length ? stock : h("p", { class: "empty", text: "Noch nichts im Bestand." }), search, results, orders);
+}
+
+function wagesDialog(s, act, url) {
+  openDialog((close) => {
+    const area = h("textarea", { id: "wg-list", rows: "6", placeholder: "Eine Person pro Zeile, z. B.\nSteve 200\nAlex 150", "aria-label": "Löhne" });
+    const info = h("p", { class: "hint" });
+    const parse = () => area.value.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => { const m = /^(.+?)\s+(\d+)$/.exec(l); return m ? { name: m[1].trim(), amount: Number(m[2]) } : { bad: l }; });
+    const upd = () => {
+      const rows = parse(), bad = rows.find((r) => r.bad), sum = rows.reduce((a, r) => a + (r.amount || 0), 0), tax = Math.ceil(sum * s.taxEff / 100);
+      info.textContent = bad ? `Zeile nicht lesbar: „${bad.bad}“. Schreibe Name, Leerzeichen, Betrag.` : rows.length ? `Löhne ${fmt(sum)} LC + ${fmt(tax)} LC Steuer (${s.taxEff} %, oben drauf) = ${fmt(sum + tax)} LC vom Ladenkonto. Frei: ${fmt(s.free)} LC.` : `Die Steuer (${s.taxEff} %) kommt oben auf die Löhne. Frei auf dem Ladenkonto: ${fmt(s.free)} LC.`;
+    };
+    area.addEventListener("input", upd); upd();
+    const err = h("p", { class: "error-text", role: "alert" });
+    const go = h("button", { class: "btn btn-primary", type: "button", text: "Löhne auszahlen" });
+    go.addEventListener("click", async () => {
+      err.textContent = "";
+      const rows = parse();
+      if (!rows.length || rows.some((r) => r.bad)) { err.textContent = "Bitte jede Zeile als „Name Betrag“ schreiben."; return; }
+      go.disabled = true;
+      try { await call("POST", url("wages"), { pays: rows }); toast("Löhne werden ausgezahlt."); close(); await act(async () => {}); }
+      catch (e) { err.textContent = e.message; go.disabled = false; }
+    });
+    return h("div", { class: "panel", role: "document" }, h("h2", { text: "Löhne auszahlen" }),
+      h("p", { class: "hint", text: "Das Ladenkonto zahlt jedem den Lohn. Die Steuer wird zusätzlich vom Ladenkonto an die Bank bezahlt." }),
+      h("div", { class: "field" }, h("label", { for: "wg-list", text: "Name und Betrag (LC)" }), area), info, err,
+      h("div", { class: "row" }, go, h("button", { class: "btn", type: "button", text: "Abbrechen", onclick: close })));
+  });
 }
 
 function payoutDialog(s, act, url) {
