@@ -11,7 +11,6 @@ import { renderCart, cartCount } from "./cart.js";
 import { renderKarte } from "./karte.js";
 import { renderRuhm } from "./hof.js";
 import { setLive } from "./live.js";
-import { renderLeitstelle, startPager, mountNotrufButton, isLeitMember } from "./leitstelle.js";
 import { renderDienste, renderWirtschaft, renderRechner, renderListe, featureOverview } from "./pages.js";
 
 const main = document.getElementById("main");
@@ -28,7 +27,6 @@ const TABS = [
   ["laeden", "#/laeden", "Läden", "Läden – LAN-Coin Wert"],
   ["karte", "#/karte", "Karte", "Karte – LAN-Coin Wert"],
   ["ruhm", "#/ruhmeshalle", "Ruhmeshalle", "Ruhmeshalle – LAN-Coin Wert"],
-  ["leitstelle", "#/leitstelle", "Leitstelle", "Leitstelle – LAN-Coin Wert"],
 ];
 // Hauptmenü: jede Gruppe ist ein eigener Menüpunkt, ihre Unterseiten stehen darunter.
 const GROUPS = [
@@ -36,7 +34,6 @@ const GROUPS = [
   ["Läden", ["laeden"]],
   ["Welt", ["karte", "ruhm"]],
   ["Server", ["dienste", "wirtschaft"]],
-  ["Leitstelle", ["leitstelle"]],
 ];
 const tabOf = (n) => TABS.find(([x]) => x === n);
 const groupOf = (n) => GROUPS.find(([, ns]) => ns.includes(n));
@@ -51,7 +48,7 @@ function drawNav(route) {
   clear(nav);
   const u = currentUser();
   const link = (href, text, active) => h("a", { href, text, "aria-current": active ? "page" : undefined });
-  for (const [label, ns] of GROUPS) if (label !== "Leitstelle" || isLeitMember()) nav.append(link(tabOf(ns[0])[1], label, ns.includes(route)));
+  for (const [label, ns] of GROUPS) nav.append(link(tabOf(ns[0])[1], label, ns.includes(route)));
   nav.append(link("#/konto", u ? "Mein Konto" : "Anmelden", route === "konto"));
   if (cartCount() > 0) nav.append(h("a", { href: "#/warenkorb", text: `Warenkorb (${cartCount()})`, "aria-current": route === "warenkorb" ? "page" : undefined }));
   if (u) { const a = h("a", { href: "#/benachrichtigungen", text: "Benachrichtigungen", "aria-current": route === "benachr" ? "page" : undefined }); nav.append(a); setBadge(badgeCount()); }
@@ -95,7 +92,6 @@ async function route() {
   else if (name === "laeden") await renderLaeden(main, hash.split("/")[2] || "");
   else if (name === "karte") cleanup = await renderKarte(main);
   else if (name === "ruhm") await renderRuhm(main);
-  else if (name === "leitstelle") cleanup = await renderLeitstelle(main);
   else if (name === "warenkorb") await renderCart(main);
   else if (name === "benachr") await renderNotifs(main);
   else if (name === "liste") await renderListe(main, hash.slice(8).replace(/[^a-f0-9]/g, ""));
@@ -114,7 +110,6 @@ async function route() {
 
 window.addEventListener("hashchange", route);
 window.addEventListener("lc-cart", () => drawNav(curName));
-window.addEventListener("lc-leit", () => drawNav(curName));
 
 // App installieren (Chrome/Android/Desktop) und Hinweis für iPhone
 let installEv = null;
@@ -131,8 +126,6 @@ await Promise.all([loadIconData(), atlasReady]);
 route();
 startStatus();
 startNotifPoll();
-startPager();
-mountNotrufButton();
 
 if ("serviceWorker" in navigator) {
   const reg = () => navigator.serviceWorker.register("sw.js").catch(() => {});
