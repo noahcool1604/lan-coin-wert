@@ -12,6 +12,7 @@ import { renderKarte } from "./karte.js";
 import { renderRuhm } from "./hof.js";
 import { setLive } from "./live.js";
 import { mountNotrufButton } from "./notruf.js";
+import { renderEinsatz, einsatzMember } from "./einsatz.js";
 import { renderDienste, renderWirtschaft, renderRechner, renderListe, featureOverview } from "./pages.js";
 
 const main = document.getElementById("main");
@@ -27,6 +28,7 @@ const TABS = [
   ["rechner", "#/rechner", "Rechner", "Rechner – LAN-Coin Wert"],
   ["laeden", "#/laeden", "Läden", "Läden – LAN-Coin Wert"],
   ["karte", "#/karte", "Karte", "Karte – LAN-Coin Wert"],
+  ["einsatz", "#/einsatz", "Einsatz", "Einsatz – LAN-Coin Wert"],
   ["ruhm", "#/ruhmeshalle", "Ruhmeshalle", "Ruhmeshalle – LAN-Coin Wert"],
 ];
 // Hauptmenü: jede Gruppe ist ein eigener Menüpunkt, ihre Unterseiten stehen darunter.
@@ -39,6 +41,8 @@ const GROUPS = [
 const tabOf = (n) => TABS.find(([x]) => x === n);
 const groupOf = (n) => GROUPS.find(([, ns]) => ns.includes(n));
 let curName = "list";
+let isEinsatz = false;
+async function checkEinsatz() { isEinsatz = await einsatzMember(); drawNav(curName); }
 
 function currentUser() {
   const s = session.get();
@@ -50,6 +54,7 @@ function drawNav(route) {
   const u = currentUser();
   const link = (href, text, active) => h("a", { href, text, "aria-current": active ? "page" : undefined });
   for (const [label, ns] of GROUPS) nav.append(link(tabOf(ns[0])[1], label, ns.includes(route)));
+  if (isEinsatz) nav.append(link("#/einsatz", "Einsatz", route === "einsatz"));
   nav.append(link("#/konto", u ? "Mein Konto" : "Anmelden", route === "konto"));
   if (cartCount() > 0) nav.append(h("a", { href: "#/warenkorb", text: `Warenkorb (${cartCount()})`, "aria-current": route === "warenkorb" ? "page" : undefined }));
   if (u) { const a = h("a", { href: "#/benachrichtigungen", text: "Benachrichtigungen", "aria-current": route === "benachr" ? "page" : undefined }); nav.append(a); setBadge(badgeCount()); }
@@ -93,11 +98,12 @@ async function route() {
   else if (name === "laeden") await renderLaeden(main, hash.split("/")[2] || "");
   else if (name === "karte") cleanup = await renderKarte(main);
   else if (name === "ruhm") await renderRuhm(main);
+  else if (name === "einsatz") cleanup = await renderEinsatz(main);
   else if (name === "warenkorb") await renderCart(main);
   else if (name === "benachr") await renderNotifs(main);
   else if (name === "liste") await renderListe(main, hash.slice(8).replace(/[^a-f0-9]/g, ""));
   else if (name === "konto") {
-    cleanup = await renderAccount(main, { onAuthChange: () => { drawNav("konto"); startNotifPoll(); } });
+    cleanup = await renderAccount(main, { onAuthChange: () => { drawNav("konto"); startNotifPoll(); checkEinsatz(); } });
     if (!session.get()) main.append(featureOverview());
   } else cleanup = await renderAdminHub(main);
   if (titles[name]) main.prepend(tabBar(name));
@@ -128,6 +134,7 @@ route();
 startStatus();
 startNotifPoll();
 mountNotrufButton();
+checkEinsatz();
 
 if ("serviceWorker" in navigator) {
   const reg = () => navigator.serviceWorker.register("sw.js").catch(() => {});

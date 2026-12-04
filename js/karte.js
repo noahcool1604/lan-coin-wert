@@ -34,12 +34,12 @@ export async function renderKarte(root) {
   const ctx = canvas.getContext("2d");
   const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, class: "karte-svg", role: "img", "aria-label": "Karte der Welt mit Läden, Orten und Spielern", tabindex: "0" });
   const coord = h("div", { class: "karte-coord", text: "" });
-  const live = h("span", { class: "karte-live", "aria-live": "off", text: "" });
+  const live = h("span", { class: "karte-live", text: "" });
   const liveBadge = (ok) => {
-    if (!ok) { live.textContent = "● Keine Verbindung"; live.className = "karte-live is-off"; return; }
-    const age = data.posAge;
-    if (age == null) { live.textContent = "● Live, aber noch keine Spielerdaten vom Server"; live.className = "karte-live is-warn"; }
-    else if (age > 60) { live.textContent = `● Spielerdaten sind ${age} s alt – Server meldet nicht`; live.className = "karte-live is-warn"; }
+    const age = data && data.posAge;
+    if (!ok) { live.textContent = "● Keine Verbindung zum Server"; live.className = "karte-live is-off"; }
+    else if (age == null) { live.textContent = "● Der Server meldet keine Spielerpositionen"; live.className = "karte-live is-warn"; }
+    else if (age > 60) { live.textContent = `● Positionen ${age} s alt – der Server meldet nicht`; live.className = "karte-live is-warn"; }
     else { live.textContent = `● Live · Positionen vor ${age} s`; live.className = "karte-live"; }
   };
   const info = h("div", { class: "karte-card", hidden: true, "aria-live": "polite" });
@@ -255,16 +255,16 @@ export async function renderKarte(root) {
         h("button", { class: "btn btn-small", type: "button", text: "Alles", onclick: () => { fit(); draw(); } })),
       h("div", { class: "karte-side" }, info, playersBox),
       coord)));
-  paintPlayers(); fit(); fitted = false; draw(); glide(); liveBadge(true);
+  paintPlayers(); fit(); fitted = false; draw(); glide();
   loadCoarse();
 
   const refresh = async () => {
     if (dead) return;
     if (!document.hidden) {
-      try { data = await api.call("GET", "/api/map"); if (++tick % 8 === 0) await loadCoarse(); paintPlayers(); glide(); liveBadge(true); } catch { liveBadge(false); 
+      try { data = await api.call("GET", "/api/map?t=" + Date.now()); if (++tick % 30 === 0) loadCoarse(); paintPlayers(); glide(); liveBadge(true); } catch { liveBadge(false); }
     }
     if (!dead) timer = setTimeout(refresh, 2000);
   };
-  timer = setTimeout(refresh, 2000);
+  timer = setTimeout(refresh, 1500);
   return () => { dead = true; clearTimeout(timer); clearTimeout(fineTimer); if (anim) cancelAnimationFrame(anim); };
 }
