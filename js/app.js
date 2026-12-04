@@ -11,6 +11,7 @@ import { renderCart, cartCount } from "./cart.js";
 import { renderKarte } from "./karte.js";
 import { renderRuhm } from "./hof.js";
 import { setLive } from "./live.js";
+import { mountNotrufButton } from "./notruf.js";
 import { renderDienste, renderWirtschaft, renderRechner, renderListe, featureOverview } from "./pages.js";
 
 const main = document.getElementById("main");
@@ -126,6 +127,7 @@ await Promise.all([loadIconData(), atlasReady]);
 route();
 startStatus();
 startNotifPoll();
+mountNotrufButton();
 
 if ("serviceWorker" in navigator) {
   const reg = () => navigator.serviceWorker.register("sw.js").catch(() => {});
