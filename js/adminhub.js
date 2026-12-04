@@ -23,7 +23,7 @@ const GROUPS = [
     ["laeden", "Läden & Gericht", "Läden anlegen und bearbeiten, Gerichtstermine abarbeiten."],
     ["preise", "Preise & Einträge", "Item-Preise und Katalog pflegen."],
     ["geraete", "Geräte", "Kartenlesegeräte, Gebühren und Einzahl-Blöcke."],
-    ["pleite", "Pleite-Sperre", "Wer zu weit im Minus ist, kann nicht mehr spielen. Sperre einstellen und aufheben."],
+    ["pleite", "Tag Pleite", "Das Tag Pleite einem Spieler geben oder wieder entfernen."],
   ]],
   ["Kontrolle", [["protokoll", "Protokoll", "Wer hat wann was geändert? Mit Suche."]]],
 ];
