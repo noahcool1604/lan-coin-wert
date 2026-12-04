@@ -156,29 +156,24 @@
 .karte-live.is-off { color: #ff6b6b; }
 .ein-head .karte-live { background: transparent; padding: 0; }
 
-/* Einsatz-Seite */
-.einsatz { display: grid; gap: 1rem; background: var(--gui); color: var(--ink); padding: 1rem 1.25rem 1.5rem; border: var(--edge) solid #000; box-shadow: inset 3px 3px 0 var(--gui-hi), inset -3px -3px 0 var(--gui-lo); }
-.einsatz .hint { color: var(--ink-soft); }
-.einsatz .error-text { color: var(--bad); }
+/* Einsatz-Seite: nutzt die Karten (.panel) der anderen Seiten */
+.einsatz { display: grid; gap: 1rem; }
 .ein-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem 1rem; }
 .ein-head h1 { margin: 0; }
 .ein-head .karte-live { background: transparent; padding: 0; color: var(--ok); font-weight: 700; }
 .ein-head .karte-live.is-warn { color: var(--warn); }
 .ein-head .karte-live.is-off { color: var(--bad); }
-.ein-grid { display: grid; grid-template-columns: minmax(220px, 300px) 1fr; gap: 1rem; align-items: start; }
+.ein-two { align-items: start; }
 .ein-list, .ein-hist, .ein-resp { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
-.ein-item { width: 100%; text-align: left; display: grid; gap: .15rem; padding: .6rem .75rem; border: 2px solid var(--gui-lo); background: #e7e9ef; color: var(--ink); cursor: pointer; font: inherit; }
+.ein-item { width: 100%; text-align: left; display: grid; gap: .15rem; padding: .5rem .7rem; border: 2px solid var(--gui-lo); background: #e7e9ef; color: var(--ink); cursor: pointer; font: inherit; }
 .ein-item:hover { background: #fff; }
-.ein-item.is-sel { background: #fff; border-color: var(--bad); box-shadow: inset 4px 0 0 var(--bad); }
-.ein-detail { display: grid; gap: .6rem; background: #fff; padding: .9rem 1rem; border: 2px solid var(--gui-lo); }
-.ein-detail h2, .ein-detail h3 { margin: 0; color: var(--ink); }
-.ein-text { font-size: 1.1rem; margin: 0; color: var(--ink); }
-.ein-resp li { color: var(--ink); }
+.ein-item.is-sel { background: #fff; border-color: var(--ink); box-shadow: inset 4px 0 0 var(--bad); }
+.ein-detail { display: grid; gap: .6rem; align-content: start; }
+.ein-detail h2, .ein-detail h3 { margin: 0; }
+.ein-text { font-size: 1.1rem; margin: 0; }
 .ein-open { color: var(--warn); font-weight: 700; margin: 0; }
 .ein-actions { flex-wrap: wrap; gap: .5rem; }
-.ein-empty { padding: 1rem 0; color: var(--ink-soft); }
-.ein-hist .panel { background: #fff; color: var(--ink); }
-.ein-report { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; color: var(--ink); }
+.ein-report { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
 .ein-lage { display: grid; gap: .4rem; max-width: 420px; }
 .ein-radar { width: 100%; height: auto; background: #f4f6fa; border: 2px solid var(--gui-lo); }
 .ein-radar .ring { fill: none; stroke: #9aa1b5; stroke-dasharray: 3 4; }
@@ -193,4 +188,5 @@
 .ein-radar .scale { fill: var(--ink-soft); font-size: 9px; }
 .ein-radar .lbl-resp { fill: #14602a; font-weight: 700; }
 .ein-radar .lbl-other { fill: var(--ink-soft); font-size: 9px; }
-@media (max-width: 720px) { .ein-grid { grid-template-columns: 1fr; } }
+.hof-head { justify-content: space-between; align-items: center; gap: .5rem; }
+.hof-head h2 { margin: 0; }

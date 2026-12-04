@@ -1,6 +1,6 @@
 // Einsatzkräfte-Seite: nur für Mitglieder eines Dienstes (und Admins). Zeigt offene Einsätze, wer ausrückt, die Lage um den Einsatzort und den Verlauf.
 import { api, session } from "./api.js";
-import { h, clear, toast, openDialog } from "./ui.js";
+import { h, clear, toast, openDialog, confirmDialog } from "./ui.js";
 
 const SVC = { ffw: "Feuerwehr", drk: "Rettungsdienst", pol: "Polizei", dlrg: "DLRG" };
 const ICON = { ffw: "🚒", drk: "🚑", pol: "🚓", dlrg: "🛟" };
@@ -72,9 +72,9 @@ function reportDialog(a, done) {
 
 export async function renderEinsatz(main) {
   clear(main);
-  const box = h("section", { class: "einsatz" });
+  const box = h("div", { class: "einsatz" });
   main.append(box);
-  if (!session.get()) { box.append(h("h1", { text: "Einsatz" }), h("p", { text: "Melde dich an, um die Einsatzseite zu sehen." }), h("a", { class: "btn btn-primary", href: "#/konto", text: "Zum Login" })); return null; }
+  if (!session.get()) { box.append(h("section", { class: "panel" }, h("h1", { text: "Einsatz" }), h("p", { text: "Melde dich an, um die Einsatzseite zu sehen." }), h("a", { class: "btn btn-primary", href: "#/konto", text: "Zum Login" }))); return null; }
   let dead = false, timer = null, data = null, tab = "aktiv", sel = null, last = "";
   const myResp = (a) => data && a.resp.find((r) => r.name.toLowerCase() === data.me.name.toLowerCase());
 
@@ -83,7 +83,7 @@ export async function renderEinsatz(main) {
     catch (e) { toast(e.message, "bad"); }
   };
 
-  const detail = (a) => h("div", { class: "ein-detail" },
+  const detail = (a) => h("section", { class: "panel ein-detail" },
     h("h2", { text: `${ICON[a.svc]} ${SVC[a.svc]}: ${a.caller}` }),
     h("p", { class: "ein-text", text: a.text }),
     h("p", { class: "hint", text: `${ago(a.ts)} gemeldet · ${place(a)}` }),
@@ -101,21 +101,26 @@ export async function renderEinsatz(main) {
     clear(box);
     const age = data.posAge;
     const live = h("span", { class: "karte-live" + (age == null || age > 60 ? " is-warn" : ""), text: age == null ? "● Keine Spielerpositionen vom Server" : age > 60 ? `● Positionen ${age} s alt – der Server meldet nicht` : `● Live · Positionen vor ${age} s` });
-    box.append(h("div", { class: "ein-head" }, h("h1", { text: "Einsatz" }), live),
+    box.append(h("section", { class: "panel" }, h("div", { class: "ein-head" }, h("h1", { text: "Einsatz" }), live),
       h("p", { class: "hint", text: `Du siehst Einsätze von: ${data.mine.map((k) => SVC[k]).join(", ")}. Diese Seite ist nur für Einsatzkräfte sichtbar.` }),
       h("div", { class: "chips", role: "tablist" },
         h("button", { class: "chip", type: "button", role: "tab", "aria-selected": String(tab === "aktiv"), "aria-pressed": String(tab === "aktiv"), text: `Offen (${data.active.length})`, onclick: () => { tab = "aktiv"; draw(); } }),
-        h("button", { class: "chip", type: "button", role: "tab", "aria-selected": String(tab === "verlauf"), "aria-pressed": String(tab === "verlauf"), text: `Verlauf (${data.history.length})`, onclick: () => { tab = "verlauf"; draw(); } })));
+        h("button", { class: "chip", type: "button", role: "tab", "aria-selected": String(tab === "verlauf"), "aria-pressed": String(tab === "verlauf"), text: `Verlauf (${data.history.length})`, onclick: () => { tab = "verlauf"; draw(); } }))));
     if (tab === "aktiv") {
-      if (!data.active.length) { box.append(h("p", { class: "ein-empty", text: "Gerade ist kein Einsatz offen. Neue Notrufe erscheinen hier von selbst." })); return; }
+      if (!data.active.length) { box.append(h("section", { class: "panel" }, h("p", { class: "empty", text: "Gerade ist kein Einsatz offen. Neue Notrufe erscheinen hier von selbst." }))); return; }
       if (!data.active.some((a) => a.id === sel)) sel = data.active[0].id;
       const cur = data.active.find((a) => a.id === sel);
-      box.append(h("div", { class: "ein-grid" },
-        h("ul", { class: "ein-list" }, data.active.map((a) => h("li", {}, h("button", { type: "button", class: "ein-item" + (a.id === sel ? " is-sel" : ""), onclick: () => { sel = a.id; draw(); } },
-          h("strong", { text: `${ICON[a.svc]} ${SVC[a.svc]}` }), h("span", { text: `${a.caller}: ${a.text}` }), h("span", { class: "hint", text: `${ago(a.ts)} · ${a.resp.length ? a.resp.length + " zugesagt" : "noch niemand"}` }))))),
+      box.append(h("div", { class: "two ein-two" },
+        h("section", { class: "panel" }, h("h2", { text: "Offene Einsätze" }),
+          h("ul", { class: "ein-list" }, data.active.map((a) => h("li", {}, h("button", { type: "button", class: "ein-item" + (a.id === sel ? " is-sel" : ""), onclick: () => { sel = a.id; draw(); } },
+          h("strong", { text: `${ICON[a.svc]} ${SVC[a.svc]}` }), h("span", { text: `${a.caller}: ${a.text}` }), h("span", { class: "hint", text: `${ago(a.ts)} · ${a.resp.length ? a.resp.length + " zugesagt" : "noch niemand"}` })))))),
         detail(cur)));
     } else {
-      if (!data.history.length) { box.append(h("p", { class: "ein-empty", text: "Noch keine abgeschlossenen Einsätze." })); return; }
+      if (!data.history.length) { box.append(h("section", { class: "panel" }, h("p", { class: "empty", text: "Noch keine abgeschlossenen Einsätze." }))); return; }
+      if (data.me.admin) box.append(h("section", { class: "panel" }, h("button", { class: "btn btn-danger btn-small", type: "button", text: "Einsatzprotokoll löschen …", onclick: async () => {
+        if (!(await confirmDialog({ title: "Einsatzprotokoll löschen?", message: "Alle abgeschlossenen Einsätze samt Lagebericht werden unwiderruflich gelöscht. Offene Einsätze bleiben.", confirmText: "Protokoll löschen", danger: true }))) return;
+        try { await api.call("POST", "/api/admin/einsatzclear"); toast("Einsatzprotokoll gelöscht."); await load(true); } catch (e) { toast(e.message, "bad"); }
+      } })));
       box.append(h("ul", { class: "ein-hist" }, data.history.map((a) => h("li", { class: "panel" },
         h("h3", { text: `${ICON[a.svc]} ${SVC[a.svc]}: ${a.caller}` }), h("p", { text: a.text }),
         h("p", { class: "hint", text: `${clock(a.ts)} · ${place(a)} · abgeschlossen von ${a.closedBy || "unbekannt"}${a.doneAt ? " nach " + Math.max(1, Math.round((Date.parse(a.doneAt) - Date.parse(a.ts)) / 60000)) + " Min." : ""}` }),
@@ -128,12 +133,12 @@ export async function renderEinsatz(main) {
     try {
       const d = await api.call("GET", "/api/einsatz");
       if (dead) return;
-      if (!d.member) { clear(box); box.append(h("h1", { text: "Einsatz" }), h("p", { text: "Diese Seite ist nur für Mitglieder eines Dienstes (Feuerwehr, Rettungsdienst, Polizei, DLRG). Ein Admin kann dich im Spiel oder auf der Website eintragen." })); return; }
+      if (!d.member) { clear(box); box.append(h("section", { class: "panel" }, h("h1", { text: "Einsatz" }), h("p", { text: "Diese Seite ist nur für Mitglieder eines Dienstes (Feuerwehr, Rettungsdienst, Polizei, DLRG). Ein Admin kann dich im Spiel oder auf der Website eintragen." }))); return; }
       const key = JSON.stringify(d);
       data = d;
       if (force || key !== last) { last = key; if (!document.querySelector("dialog[open]")) draw(); }
     } catch (e) {
-      if (!dead && !data) { clear(box); box.append(h("h1", { text: "Einsatz" }), h("p", { class: "error-text", text: e.message })); }
+      if (!dead && !data) { clear(box); box.append(h("section", { class: "panel" }, h("h1", { text: "Einsatz" }), h("p", { class: "error-text", text: e.message }))); }
     }
   };
   await load(true);
