@@ -10,6 +10,7 @@ import { startStatus } from "./status.js";
 import { renderCart, cartCount } from "./cart.js";
 import { renderKarte } from "./karte.js";
 import { renderRuhm } from "./hof.js";
+import { setLive } from "./live.js";
 import { renderDienste, renderWirtschaft, renderRechner, renderListe, featureOverview } from "./pages.js";
 
 const main = document.getElementById("main");
@@ -68,6 +69,7 @@ async function route() {
   else if (hash.startsWith("#/warenkorb")) name = "warenkorb";
   else for (const [n, href] of TABS) if (n !== "list" && hash.startsWith(href)) name = n;
   curName = name;
+  setLive(null);
   drawNav(name);
   main.classList.toggle("wide", name === "admin");
   const titles = Object.fromEntries(TABS.map(([n, , , t]) => [n, t]));
@@ -87,6 +89,11 @@ async function route() {
     if (!session.get()) main.append(featureOverview());
   } else cleanup = await renderAdminHub(main);
   if (titles[name]) main.prepend(tabBar(name));
+  // Live: Seiten ohne Eingabefelder laden sich alle paar Sekunden von selbst neu.
+  const again = (fn) => async () => { const y = window.scrollY; await fn(); if (titles[name]) main.prepend(tabBar(name)); window.scrollTo(0, y); };
+  if (name === "laeden") setLive(again(() => renderLaeden(main, hash.split("/")[2] || "")));
+  else if (name === "ruhm") setLive(again(() => renderRuhm(main)));
+  else if (name === "benachr") setLive(again(() => renderNotifs(main)));
   window.scrollTo(0, 0);
 }
 

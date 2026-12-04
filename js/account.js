@@ -2,6 +2,7 @@ import { api, session } from "./api.js";
 import { LOGIN_EXTRA_HELP } from "./config.js";
 import { h, clear, fmt, fmtDate, toast, confirmDialog } from "./ui.js";
 import { historyPanel } from "./verlauf.js";
+import { setLive } from "./live.js";
 
 export async function renderAccount(root, { onAuthChange }) {
   let timer = null;
@@ -148,6 +149,11 @@ export async function renderAccount(root, { onAuthChange }) {
     }
     if (dead) return;
     draw(me);
+    // Live: Kontostand und Verlauf aktualisieren, solange nichts eingetippt ist.
+    setLive(async () => {
+      if ([...root.querySelectorAll("input")].some((i) => i.value && !["checkbox", "radio", "submit"].includes(i.type))) return;
+      await load();
+    });
     if (me.transfers.some((t) => t.status === "pending")) timer = setTimeout(load, 4000);
   }
 
