@@ -1,7 +1,7 @@
 import { api, session } from "./api.js";
 import { h, clear, fmt, fmtDate, toast, openDialog, confirmDialog, loadIconData } from "./ui.js";
 
-const DEFAULT_CATS = ["Baublöcke", "Dekoration", "Redstone", "Werkzeuge", "Waffen", "Rüstung", "Nahrung", "Rohstoffe", "Transport", "Sonstiges"];
+const DEFAULT_CATS = ["Edelsteine & Wertvolles", "Erze & Barren", "Holz", "Stein & Erde", "Glas & Keramik", "Farben & Stoffe", "Bauteile & Deko", "Pflanzen & Saatgut", "Essen & Trank", "Tierprodukte & Beute", "Ozean", "Werkzeuge", "Waffen", "Rüstung", "Redstone & Technik", "Transport", "Zaubern & Brauen", "Nether & End", "Musik", "Spawn-Eier", "Sonstiges"];
 const collator = new Intl.Collator("de", { sensitivity: "base", numeric: true });
 
 let catalog = [];

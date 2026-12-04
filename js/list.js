@@ -103,7 +103,7 @@ function openDetail(it) {
   );
 }
 
-const CAT_ORDER = ["Blöcke", "Ressourcen", "Essen & Pflanzen", "Werkzeuge", "Kampf & Rüstung", "Redstone", "Sonstiges"];
+const CAT_ORDER = ["Edelsteine & Wertvolles", "Erze & Barren", "Holz", "Stein & Erde", "Glas & Keramik", "Farben & Stoffe", "Bauteile & Deko", "Pflanzen & Saatgut", "Essen & Trank", "Tierprodukte & Beute", "Ozean", "Werkzeuge", "Waffen", "Rüstung", "Redstone & Technik", "Transport", "Zaubern & Brauen", "Nether & End", "Musik", "Spawn-Eier", "Sonstiges"];
 
 // Textur: "item_xyz" / "block_xyz" kommen aus den Minecraft-Texturen, alte IDs aus assets/icons.
 function texSrc(it) {
