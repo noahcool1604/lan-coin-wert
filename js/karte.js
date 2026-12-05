@@ -11,7 +11,7 @@ const STEPS = [1, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 50000];
 const DIMS = [["overworld", "Oberwelt"], ["nether", "Nether"], ["the_end", "Ende"]];
 const COARSE = { a: "#5d9c3f", b: "#3a5fcf", c: "#dbcf9a", d: "#7d7d7d", e: "#f4f8fa", f: "#2f6b2a", g: "#6b5230", h: "#7a5a3c", i: "#868080", j: "#9cc4f0", k: "#e8641a", l: "#b08a52", m: "#a05a3c", n: "#4a4a50", o: "#7a2e2e", p: "#9a9aa2", q: "#6f5a6f", r: "#d8d8d8", s: "#b8e0e8" };
 const COARSE_RGB = Object.fromEntries(Object.entries(COARSE).map(([c, v]) => [c, [parseInt(v.slice(1, 3), 16), parseInt(v.slice(3, 5), 16), parseInt(v.slice(5, 7), 16)]]));
-const DETAIL_MIN = 0.6; // ab diesem Zoom (Pixel pro Block) werden die feinen Kacheln geladen
+const DETAIL_MIN = 0.5; // ab diesem Zoom (Pixel pro Block) werden die feinen Kacheln geladen
 
 export async function renderKarte(root) {
   clear(root);
@@ -83,7 +83,7 @@ export async function renderKarte(root) {
     fineTimer = setTimeout(async () => {
       const x0 = Math.floor((view.x - W / 2 / view.s) / 64), x1 = Math.floor((view.x + W / 2 / view.s) / 64);
       const z0 = Math.floor((view.z - H / 2 / view.s) / 64), z1 = Math.floor((view.z + H / 2 / view.s) / 64);
-      if ((x1 - x0 + 1) * (z1 - z0 + 1) > 60) return;
+      if ((x1 - x0 + 1) * (z1 - z0 + 1) > 250) return;
       let need = false;
       for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) if (!asked.has(x + "," + z)) need = true;
       if (!need) return;
@@ -261,7 +261,7 @@ export async function renderKarte(root) {
   const refresh = async () => {
     if (dead) return;
     if (!document.hidden) {
-      try { data = await api.call("GET", "/api/map?t=" + Date.now()); if (++tick % 30 === 0) loadCoarse(); paintPlayers(); glide(); liveBadge(true); } catch { liveBadge(false); }
+      try { data = await api.call("GET", "/api/map?t=" + Date.now()); if (++tick % 30 === 0) loadCoarse(); paintPlayers(); glide(); liveBadge(true); if (tick % 3 === 0) { asked.clear(); wantFine(); } } catch { liveBadge(false); }
     }
     if (!dead) timer = setTimeout(refresh, 2000);
   };
