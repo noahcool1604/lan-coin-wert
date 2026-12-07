@@ -7,7 +7,7 @@ const TILE = 128;
 const SIZES = [];
 for (let c = 1; c <= 4; c++) for (let r = 1; r <= 4; r++) SIZES.push([c, r]);
 SIZES.sort((a, b) => a[0] * a[1] - b[0] * b[1] || a[0] - b[0]);
-const STATUS = { pending: "Wartet auf einen Admin", approved: "Freigegeben, wird eingebaut", built: "Eingebaut, kommt ins Inventar", given: "Im Inventar", rejected: "Abgelehnt" };
+const STATUS = { pending: "Wartet auf einen Admin", approved: "Freigegeben, wird um 0 Uhr eingebaut", built: "Eingebaut, kommt nach dem Server-Update ins Inventar", given: "Im Inventar", rejected: "Abgelehnt" };
 
 function poster(g, bits) {
   const d = g.getImageData(0, 0, TILE, TILE), p = d.data, lv = (1 << bits) - 1;
@@ -118,7 +118,7 @@ export async function renderBilder(root) {
       h("div", { class: "field" }, h("label", { for: "bild-groesse", text: "Größe" }), size),
       h("div", { class: "field" }, h("label", { for: "bild-modus", text: "Anpassung" }), fit),
       canvas, priceTxt, err, h("div", { class: "row" }, send),
-      h("p", { class: "hint", text: "Das Bild wird im Browser verkleinert (128 Pixel pro Karte) und erst beim Senden hochgeladen. Es kann ein paar Tage dauern, bis es im Spiel ist." })),
+      h("p", { class: "hint", text: "Das Bild wird im Browser verkleinert (128 Pixel pro Karte) und erst beim Senden hochgeladen. Nach der Freigabe wird der Server um 0 Uhr aktualisiert und das Bild eingebaut. Danach bekommst du die Karten ins Inventar, sobald du online bist und genug Platz hast." })),
     mine);
   refresh();
   await loadMine();

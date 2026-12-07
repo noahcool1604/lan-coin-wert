@@ -22,14 +22,14 @@ export async function renderAdminBilder(root) {
         try { const t = await call("GET", "/api/admin/images/" + x.id); clear(view); for (const u of t.tiles) view.append(h("img", { src: u, alt: x.title, width: "128", height: "128" })); shown = true; look.textContent = "Verbergen"; } catch (e) { toast(e.message, "bad"); }
       } });
       const ok = h("button", { class: "btn btn-small btn-primary", type: "button", text: price > 0 ? `Freigeben (${fmt(price)} LC)` : "Freigeben", onclick: async () => {
-        if (!(await confirmDialog({ title: "Bild freigeben?", message: price > 0 ? `${x.owner} zahlt ${fmt(price)} LC an die Bank. Danach wird das Bild beim nächsten Bau eingebaut.` : "Das Bild wird beim nächsten Bau eingebaut.", confirmText: "Freigeben" }))) return;
+        if (!(await confirmDialog({ title: "Bild freigeben?", message: price > 0 ? `${x.owner} zahlt ${fmt(price)} LC an die Bank. Der Server wird um 0 Uhr aktualisiert, dann wird das Bild eingebaut.` : "Der Server wird um 0 Uhr aktualisiert, dann wird das Bild eingebaut.", confirmText: "Freigeben" }))) return;
         try { await call("POST", "/api/admin/images/" + x.id, { action: "approve" }); toast("Freigegeben."); await reload(); } catch (e) { toast(e.message, "bad"); }
       } });
       const no = h("button", { class: "btn btn-small btn-danger", type: "button", text: "Ablehnen …", onclick: () => formDialog("Bild ablehnen", [{ id: "reason", label: "Grund (der Spieler sieht ihn, leer möglich)" }], "Ablehnen", async (v) => { await call("POST", "/api/admin/images/" + x.id, { action: "reject", reason: v.reason }); toast("Abgelehnt."); await reload(); }) });
       return h("li", { class: "bild-zeile" }, h("div", {}, h("strong", { text: `${x.title} (${x.cols}×${x.rows} Karten)` }), h("div", { class: "hint", text: `${x.owner} · ${fmtDate(x.created)}` })), h("div", { class: "row" }, look, ok, no), view);
     };
     root.append(
-      h("section", { class: "panel" }, h("h1", { text: "Bildanträge" }), h("p", { class: "muted", text: `Preis pro Karte: ${fmt(d.priceTile || 0)} LC (unter Geräte einstellbar). Beim Freigeben zahlt der Spieler an die Bank. Eingebaut werden die Bilder vom Bau-Skript auf dem Server.` })),
+      h("section", { class: "panel" }, h("h1", { text: "Bildanträge" }), h("p", { class: "muted", text: `Preis pro Karte: ${fmt(d.priceTile || 0)} LC (unter Geräte einstellbar). Beim Freigeben zahlt der Spieler an die Bank. Freigegebene Bilder werden um 0 Uhr beim Server-Update eingebaut. Neue Anträge melden sich im Spiel und als Benachrichtigung auf der Website.` })),
       h("section", { class: "panel" }, h("h2", { text: `Offen (${pend.length})` }), pend.length ? h("ul", { class: "zlist" }, pend.map(row)) : h("p", { class: "empty", text: "Keine offenen Anträge." })),
       h("section", { class: "panel" }, h("h2", { text: "Bearbeitet" }), rest.length ? h("ul", { class: "zlist" }, rest.map((x) => h("li", {}, h("div", {}, h("strong", { text: `${x.title} (${x.cols}×${x.rows})` }), h("div", { class: "hint", text: `${x.owner} · ${fmtDate(x.created)}${x.by ? " · von " + x.by : ""}${x.reason ? " · " + x.reason : ""}` })), h("span", { class: "tag" + (x.status === "rejected" ? " bad" : " ok"), text: STATUS[x.status] || x.status })))) : h("p", { class: "empty", text: "Noch nichts bearbeitet." })));
   };
