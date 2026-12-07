@@ -226,6 +226,7 @@ function shopPanel(s, cfg, items, byId, paint) {
           { id: "min", label: "Mindestliefergebühr in LC (gilt, wenn der Aufpreis kleiner ist)", type: "number", value: s.delMin || 0 }], "Speichern",
           async (v) => { await call("POST", url("update"), { delPct: Math.floor(Number(v.pct) || 0), delMin: Math.floor(Number(v.min) || 0) }); toast("Gespeichert."); await paint(); }) }),
         h("button", { class: "btn btn-small", type: "button", text: "Adresse …", onclick: () => formDialog("Adresse des Ladens", [{ id: "address", label: "Wo finden Kunden deinen Laden? (z. B. Koordinaten, leer = keine Angabe)", value: s.address || "" }], "Speichern", async (v) => { await call("POST", url("update"), { address: v.address || "" }); toast("Gespeichert."); await paint(); }) })),
+      h("div", { class: "row" }, h("button", { class: "btn btn-small", type: "button", text: "Geräte kaufen …", onclick: () => devicesDialog(s, act) })),
       h("p", { class: "hint", text: `Adresse des Ladens: ${s.address || "nicht angegeben"}` }),
       h("p", { class: "hint", text: s.delPct || s.delMin ? `Lieferkosten: ${s.delPct || 0} % Aufpreis, mindestens ${s.delMin || 0} LC (nur bei Lieferung).` : "Lieferkosten: keine. Unter „Lieferkosten …“ kannst du Aufpreis und Mindestgebühr festlegen." }),
       h("div", { class: "row" },
@@ -317,6 +318,37 @@ function payoutDialog(s, act, url) {
   });
 }
 
+// Geräte für den Laden: einmaliger Festpreis vom Ladenkonto, ein Admin richtet das Gerät danach ein.
+function devicesDialog(s, act) {
+  openDialog((close) => {
+    const box = h("div", { class: "panel", role: "document" }, h("h2", { text: "Geräte kaufen" }),
+      h("p", { class: "muted", text: `Einmaliger Festpreis, bezahlt vom Ladenkonto „${s.account}“. Danach richtet ein Admin das Gerät für dich ein.` }));
+    const list = h("div");
+    const load = async () => {
+      let d;
+      try { d = await call("GET", `/api/shop/${s.id}/device`); } catch (e) { clear(list); list.append(h("p", { class: "error-text", role: "alert", text: e.message })); return; }
+      clear(list);
+      const dev = (kind, name, text) => {
+        const price = d.prices[kind];
+        return h("div", { class: "row" }, h("div", {}, h("strong", { text: name }), h("div", { class: "hint", text })),
+          h("button", { class: "btn btn-primary btn-small", type: "button", text: price > 0 ? `Kaufen für ${fmt(price)} LC` : "Nicht erhältlich", onclick: async () => {
+            if (!(price > 0)) return toast("Dieses Gerät ist gerade nicht erhältlich.", "bad");
+            if (!(await confirmDialog({ title: `${name} kaufen?`, message: `${fmt(price)} LC werden einmalig vom Ladenkonto abgebucht.`, confirmText: "Kaufen" }))) return;
+            try { await call("POST", `/api/shop/${s.id}/device`, { kind }); toast("Gekauft. Ein Admin richtet das Gerät ein."); await load(); } catch (err) { toast(err.message, "bad"); }
+          } }));
+      };
+      list.append(
+        dev("hand", "Mobiles Kassensystem", "Kartenlesegerät fürs Inventar: kassieren und Online-Bestellungen sehen."),
+        dev("block", "Kassenblock", "Stationäre Kasse mit Rechtsklick, von einem Admin aufgestellt."),
+        h("h3", { text: "Bisherige Käufe" }),
+        d.orders.length ? h("ul", { class: "zlist" }, d.orders.map((o) => h("li", {}, h("div", {}, h("strong", { text: o.kind === "hand" ? "Mobiles Kassensystem" : "Kassenblock" }), h("div", { class: "hint", text: `${fmt(o.price)} LC · ${fmtDate(o.created_at)} · von ${o.buyer}` })), h("span", { class: "tag" + (o.status === "done" ? " ok" : ""), text: o.status === "done" ? "Eingerichtet" : "Wartet auf Admin" })))) : h("p", { class: "hint", text: "Noch nichts gekauft." }));
+    };
+    load();
+    box.append(list, h("div", { class: "row row-end" }, h("button", { class: "btn", type: "button", text: "Schließen", onclick: () => { close(); act(async () => {}); } })));
+    return box;
+  });
+}
+
 // ---------------------------------------------------------------- Admin: Läden und Gericht
 export async function renderAdminShops(root) {
   const paint = async () => {
@@ -397,10 +429,23 @@ export async function renderAdminDevices(root) {
         if (![v.x, v.y, v.z].every(Number.isInteger)) throw new Error("Bitte ganze Koordinaten eintragen.");
         await save({ blocks: [...d.cfg.blocks, { x: v.x, y: v.y, z: v.z, dim: v.dim, name: v.name }] }); toast("Eingetragen."); await reload(); }) }),
       h("p", { class: "hint", text: "Tipp: Löst ein Admin einen nicht eingetragenen Block aus, zeigt der Chat die Koordinaten zum Übernehmen." }));
+    const prices = h("section", { class: "panel" }, h("h2", { text: "Festpreise für Geräte und Bilder" }),
+      h("p", { class: "muted", text: `Mobiles Kassensystem: ${fmt(d.cfg.price_hand || 0)} LC · Kassenblock: ${fmt(d.cfg.price_block || 0)} LC · Bild pro Karte: ${fmt(d.cfg.price_tile || 0)} LC. Alles einmalig, das Geld geht an die Bank. Bei 0 ist ein Gerät nicht kaufbar.` }),
+      h("button", { class: "btn", type: "button", text: "Preise ändern …", onclick: () => formDialog("Festpreise", [
+        { id: "hand", label: "Mobiles Kassensystem in LC (einmalig)", type: "number", value: d.cfg.price_hand || 0 },
+        { id: "block", label: "Kassenblock in LC (einmalig, teurer als das mobile Gerät)", type: "number", value: d.cfg.price_block || 0 },
+        { id: "tile", label: "Bild: LC pro Karte (ein 2×2-Bild kostet das Vierfache)", type: "number", value: d.cfg.price_tile || 0 }], "Speichern", async (v) => {
+        for (const x of [v.hand, v.block, v.tile]) if (!Number.isInteger(x) || x < 0) throw new Error("Bitte ganze Zahlen ab 0 eintragen.");
+        await save({ price_hand: v.hand, price_block: v.block, price_tile: v.tile }); toast("Gespeichert."); await reload(); }) }));
+    const openOrders = (d.orders || []).filter((o) => o.status === "open");
+    const orders = h("section", { class: "panel" }, h("h2", { text: `Gerätebestellungen (${openOrders.length} offen)` }),
+      (d.orders || []).length ? h("ul", { class: "zlist" }, d.orders.map((o) => h("li", {}, h("div", {}, h("strong", { text: `${o.kind === "hand" ? "Mobiles Kassensystem" : "Kassenblock"} für ${o.shop_name}` }), h("div", { class: "hint", text: `${fmt(o.price)} LC · bestellt von ${o.buyer} · ${fmtDate(o.created_at)}` })),
+        o.status === "open" ? h("button", { class: "btn btn-small btn-primary", type: "button", text: "Erledigt", onclick: async () => { try { await call("POST", "/api/admin/devorder/" + o.id); toast("Als erledigt markiert."); await reload(); } catch (e) { toast(e.message, "bad"); } } }) : h("span", { class: "tag ok", text: "Erledigt" })))) : h("p", { class: "empty", text: "Noch keine Bestellungen." }),
+      h("p", { class: "hint", text: "Mobiles Kassensystem: im Admin-Handy „Kartenleser geben“. Kassenblock: im Admin-Handy „Kassenblock geben“, aufstellen und mit Sneak plus Rechtsklick dem Laden zuweisen." }));
     const KIND = { upload: "Einzahlung", pay: "Kartenzahlung" };
     const log = h("section", { class: "panel" }, h("h2", { text: "Protokoll" }), d.log.length ? h("ul", { class: "zlist" }, d.log.map((e) => h("li", {},
       h("div", {}, h("strong", { text: `${KIND[e.kind] || e.kind}: ${fmt(e.amount)} LC` }), h("div", { class: "hint", text: `${e.account} · ${e.kind === "pay" ? `kassiert von ${e.player}, bezahlt von ${e.info}, Gebühr ${fmt(e.fee)} LC` : `${e.player}, ${e.info}`} · ${fmtDate(e.created_at)}` }))))) : h("p", { class: "empty", text: "Noch keine Einzahlungen oder Zahlungen." }));
-    root.append(settings, blocks, log);
+    root.append(settings, prices, orders, blocks, log);
   };
   await paint();
 }

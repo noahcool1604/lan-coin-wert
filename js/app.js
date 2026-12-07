@@ -13,6 +13,7 @@ import { renderRuhm } from "./hof.js";
 import { setLive } from "./live.js";
 import { mountNotrufButton } from "./notruf.js";
 import { renderEinsatz, einsatzMember } from "./einsatz.js";
+import { renderBilder } from "./bilder.js";
 import { renderDienste, renderWirtschaft, renderRechner, renderListe, featureOverview } from "./pages.js";
 
 const main = document.getElementById("main");
@@ -27,6 +28,7 @@ const TABS = [
   ["wirtschaft", "#/wirtschaft", "Wirtschaft", "Wirtschaft – LAN-Coin Wert"],
   ["rechner", "#/rechner", "Rechner", "Rechner – LAN-Coin Wert"],
   ["laeden", "#/laeden", "Läden", "Läden – LAN-Coin Wert"],
+  ["bilder", "#/bilder", "Bilder", "Bilder – LAN-Coin Wert"],
   ["karte", "#/karte", "Karte", "Karte – LAN-Coin Wert"],
   ["einsatz", "#/einsatz", "Einsatz", "Einsatz – LAN-Coin Wert"],
   ["ruhm", "#/ruhmeshalle", "Ruhmeshalle", "Ruhmeshalle – LAN-Coin Wert"],
@@ -34,7 +36,7 @@ const TABS = [
 // Hauptmenü: jede Gruppe ist ein eigener Menüpunkt, ihre Unterseiten stehen darunter.
 const GROUPS = [
   ["Preise", ["list", "rechner"]],
-  ["Läden", ["laeden"]],
+  ["Läden", ["laeden", "bilder"]],
   ["Welt", ["karte", "ruhm"]],
   ["Server", ["dienste", "wirtschaft"]],
 ];
@@ -98,6 +100,7 @@ async function route() {
   else if (name === "laeden") await renderLaeden(main, hash.split("/")[2] || "");
   else if (name === "karte") cleanup = await renderKarte(main);
   else if (name === "ruhm") await renderRuhm(main);
+  else if (name === "bilder") await renderBilder(main);
   else if (name === "einsatz") cleanup = await renderEinsatz(main);
   else if (name === "warenkorb") await renderCart(main);
   else if (name === "benachr") await renderNotifs(main);

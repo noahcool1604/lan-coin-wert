@@ -142,13 +142,15 @@ export async function renderRechner(root) {
     const txt = calcRows.map((r) => `${r.menge}× ${r.name} = ${fmt(r.preis * r.menge)} LC`).join("\n") + `\nGesamt: ${fmt(calcRows.reduce((s, r) => s + r.preis * r.menge, 0))} LC`;
     try { await navigator.clipboard.writeText(txt); toast("Liste kopiert."); } catch { toast("Kopieren nicht möglich. Markiere die Liste und kopiere sie von Hand.", "bad"); }
   };
+  const codeOut = h("p", { class: "calc-total" });
   const share = async (btn) => {
     if (!calcRows.length) return toast("Die Liste ist leer.", "bad");
     btn.disabled = true;
     try {
       const r = await api.share(calcRows.map(({ name, preis, menge }) => ({ name, preis, menge })));
-      try { await navigator.clipboard.writeText(r.url); } catch { /* Link steht trotzdem im Chat */ }
-      toast(r.chat ? "Geteilt: Der Link steht jetzt im Minecraft-Chat. Er ist auch kopiert." : "Link erstellt und kopiert. Der Minecraft-Server ist gerade nicht erreichbar, darum steht er nicht im Chat.");
+      try { await navigator.clipboard.writeText(r.id); } catch { /* Code steht trotzdem im Chat */ }
+      codeOut.textContent = `Listencode: ${r.id}`;
+      toast(r.chat ? `Geteilt: Der Listencode ${r.id} steht jetzt im Minecraft-Chat. Er ist auch kopiert.` : `Listencode ${r.id} kopiert. Der Minecraft-Server ist gerade nicht erreichbar, darum steht er nicht im Chat.`);
     } catch (e) {
       toast(e.message, "bad");
     }
@@ -162,8 +164,25 @@ export async function renderRechner(root) {
     h("section", { class: "panel" },
       h("div", { class: "calc-form" }, h("div", { class: "combo" }, h("label", { for: "calc-item", text: "Item suchen" }), item, pick), h("div", {}, h("label", { for: "calc-qty", text: "Menge" }), qty), h("button", { class: "btn btn-primary", type: "button", text: "Hinzufügen", onclick: add })),
       list, total,
-      h("div", { class: "row" }, h("button", { class: "btn", type: "button", text: "Liste kopieren", onclick: copy }), h("button", { class: "btn", type: "button", text: "Leeren", onclick: () => { calcRows = []; saveRows(); draw(); } }), shareBox)),
+      h("div", { class: "row" }, h("button", { class: "btn", type: "button", text: "Liste kopieren", onclick: copy }), h("button", { class: "btn", type: "button", text: "Leeren", onclick: () => { calcRows = []; saveRows(); draw(); } }), shareBox), codeOut),
+    codePanel(),
   ]);
+}
+
+// Liste mit Code öffnen: Der Code steht im Chat, ein Link wäre dort nicht anklickbar.
+function codePanel() {
+  const code = h("input", { id: "liste-code", type: "text", maxlength: "12", placeholder: "z. B. 3fa9c21b", autocomplete: "off", spellcheck: "false", "aria-label": "Listencode" });
+  const err = h("p", { class: "error-text", role: "alert" });
+  const open = () => {
+    const c = code.value.toLowerCase().replace(/[^a-f0-9]/g, "");
+    if (c.length !== 8) { err.textContent = "Der Listencode hat 8 Zeichen (Ziffern 0 bis 9 und Buchstaben a bis f)."; return; }
+    err.textContent = "";
+    location.hash = "#/liste/" + c;
+  };
+  code.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); open(); } });
+  return h("section", { class: "panel" }, h("h2", { text: "Liste mit Code öffnen" }),
+    h("p", { class: "hint", text: "Hat dir jemand im Minecraft-Chat einen Listencode geschickt? Gib ihn hier ein." }),
+    h("div", { class: "row" }, code, h("button", { class: "btn btn-primary", type: "button", text: "Liste öffnen", onclick: open })), err);
 }
 
 // Geteilte Liste ansehen (öffentlich)
