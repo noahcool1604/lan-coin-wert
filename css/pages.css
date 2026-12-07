@@ -93,3 +93,5 @@ html { scroll-behavior: smooth; }
 .bild-c3 { grid-template-columns: repeat(3, minmax(0, 128px)); }
 .bild-c4 { grid-template-columns: repeat(4, minmax(0, 128px)); }
 .bild-zeile { display: block; }
+
+.pickres { max-height: 22rem; overflow-y: auto; }

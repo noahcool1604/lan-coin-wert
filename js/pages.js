@@ -101,9 +101,10 @@ export async function renderRechner(root) {
     const q = plain(item.value.trim());
     clear(pick);
     if (!q) return closePick();
-    const starts = [], has = [];
-    for (const e of entries) { const n = plain(e.name); if (n.startsWith(q)) starts.push(e); else if (n.includes(q)) has.push(e); }
-    shown = [...starts, ...has].slice(0, 10);
+    const exact = [], starts = [], has = [];
+    for (const e of entries) { const n = plain(e.name); if (n === q) exact.push(e); else if (n.startsWith(q)) starts.push(e); else if (n.includes(q)) has.push(e); }
+    starts.sort((x, y) => x.name.length - y.name.length);
+    shown = [...exact, ...starts, ...has].slice(0, 12);
     active = shown.length ? 0 : -1;
     if (!shown.length) pick.append(h("li", { class: "none", text: "Nichts gefunden." }));
     const typed = item.value.trim();

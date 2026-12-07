@@ -257,7 +257,8 @@ function shopPanel(s, cfg, items, byId, paint) {
     clear(results);
     const q = plain(search.value.trim());
     if (q.length < 2) return;
-    items.filter((i) => plain(i.name).includes(q) && !s.stock.some((r) => r.item === i.id)).slice(0, 8).forEach((i) => results.append(h("li", {},
+    const rank = (nm) => { const p = plain(nm); return p === q ? 0 : p.startsWith(q) ? 1 : p.split(/[ _-]/).some((w) => w.startsWith(q)) ? 2 : 3; };
+    items.filter((i) => plain(i.name).includes(q) && !s.stock.some((r) => r.item === i.id)).sort((a, b) => rank(a.name) - rank(b.name) || a.name.length - b.name.length || a.name.localeCompare(b.name, "de")).slice(0, 40).forEach((i) => results.append(h("li", {},
       h("div", { class: "itemrow" }, h("div", { class: "slot mini-slot", "aria-hidden": "true" }, texNode(i, "ico")), h("strong", { text: i.name })),
       h("button", { class: "btn btn-small", type: "button", text: "Hinzufügen", onclick: () => act(() => call("POST", url("stock"), { item: i.id, qty: 1, price: null }), `${i.name} hinzugefügt. Trage jetzt Bestand und Preis ein.`) }))));
   });
