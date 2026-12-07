@@ -26,7 +26,7 @@ export async function renderAdminBilder(root) {
         try { await call("POST", "/api/admin/images/" + x.id, { action: "approve" }); toast("Freigegeben."); await reload(); } catch (e) { toast(e.message, "bad"); }
       } });
       const no = h("button", { class: "btn btn-small btn-danger", type: "button", text: "Ablehnen …", onclick: () => formDialog("Bild ablehnen", [{ id: "reason", label: "Grund (der Spieler sieht ihn, leer möglich)" }], "Ablehnen", async (v) => { await call("POST", "/api/admin/images/" + x.id, { action: "reject", reason: v.reason }); toast("Abgelehnt."); await reload(); }) });
-      return h("li", { class: "bild-zeile" }, h("div", {}, h("strong", { text: `${x.title} (${x.cols}×${x.rows} Karten)` }), h("div", { class: "hint", text: `${x.owner} · ${fmtDate(x.created)}` })), h("div", { class: "row" }, look, ok, no), view);
+      return h("li", { class: "bild-zeile" }, h("div", {}, h("strong", { text: `${x.title} (${x.cols}×${x.rows} Karten)` }), h("div", { class: "hint", text: `${x.owner} · ${fmtDate(x.created)}${x.protect ? " · mit Kopierschutz" : ""}` })), h("div", { class: "row" }, look, ok, no), view);
     };
     root.append(
       h("section", { class: "panel" }, h("h1", { text: "Bildanträge" }), h("p", { class: "muted", text: `Preis pro Karte: ${fmt(d.priceTile || 0)} LC (unter Geräte einstellbar). Beim Freigeben zahlt der Spieler an die Bank. Freigegebene Bilder werden um 0 Uhr beim Server-Update eingebaut. Neue Anträge melden sich im Spiel und als Benachrichtigung auf der Website.` })),

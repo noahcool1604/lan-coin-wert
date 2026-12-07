@@ -1,6 +1,6 @@
 // Bilder: Foto hochladen, Größe wählen. Ein Admin gibt es frei, danach kommt es als Item ins Spiel.
 import { api, session } from "./api.js";
-import { h, clear, fmt, fmtDate, toast } from "./ui.js";
+import { h, clear, fmt, fmtDate, toast, confirmDialog } from "./ui.js";
 
 const call = (method, path, body) => api.call(method, path, body);
 const TILE = 128;
@@ -30,6 +30,9 @@ export async function renderBilder(root) {
   const fit = h("select", { id: "bild-modus" }, [["cover", "Zuschneiden: füllt die ganze Fläche"], ["contain", "Einpassen: zeigt das ganze Bild, mit Rand"]].map(([v, t]) => h("option", { value: v, text: t })));
   const canvas = h("canvas", { class: "bild-vorschau", "aria-label": "Vorschau des Bildes mit Kartenraster" });
   const priceTxt = h("p", { class: "hint" });
+  const protectBox = h("input", { type: "checkbox", id: "bild-schutz" });
+  protectBox.addEventListener("change", () => refresh());
+  const gallery = h("section", { class: "panel" });
   const err = h("p", { class: "error-text", role: "alert" });
   const send = h("button", { class: "btn btn-primary", type: "button", text: "Antrag senden" });
   const mine = h("section", { class: "panel" });
@@ -52,7 +55,7 @@ export async function renderBilder(root) {
     g.strokeStyle = "rgba(255,255,255,.55)"; g.lineWidth = 2;
     for (let x = 1; x < c; x++) { g.beginPath(); g.moveTo(x * TILE, 0); g.lineTo(x * TILE, r * TILE); g.stroke(); }
     for (let y = 1; y < r; y++) { g.beginPath(); g.moveTo(0, y * TILE); g.lineTo(c * TILE, y * TILE); g.stroke(); }
-    const total = (info.priceTile || 0) * c * r;
+    const total = ((info.priceTile || 0) + (protectBox.checked ? info.priceProtect || 0 : 0)) * c * r;
     priceTxt.textContent = info.priceTile > 0 ? `Dein Bild besteht aus ${c * r} ${c * r === 1 ? "Karte" : "Karten"}: ${c * r} × ${fmt(info.priceTile)} LC = ${fmt(total)} LC. Abgebucht wird erst, wenn ein Admin das Bild freigibt. Du brauchst dafür genug LAN-Coins.` : "Der Preis pro Karte ist noch nicht festgelegt.";
   };
   const tilesOf = (c, r) => {
@@ -91,9 +94,9 @@ export async function renderBilder(root) {
     send.disabled = true;
     try {
       const tiles = tilesOf(c, r);
-      await call("POST", "/api/images", { title: t, cols: c, rows: r, tiles });
+      await call("POST", "/api/images", { title: t, cols: c, rows: r, tiles, protect: protectBox.checked });
       toast("Antrag gesendet. Ein Admin prüft dein Bild.");
-      title.value = ""; file.value = ""; img = null; refresh();
+      title.value = ""; file.value = ""; img = null; protectBox.checked = false; refresh();
       await loadMine();
     } catch (e) { err.textContent = e.message; }
     send.disabled = false;
@@ -104,7 +107,7 @@ export async function renderBilder(root) {
     try { d = await call("GET", "/api/images"); } catch (e) { clear(mine); mine.append(h("p", { class: "error-text", text: e.message })); return; }
     clear(mine);
     mine.append(h("h2", { text: "Meine Anträge" }), d.mine.length ? h("ul", { class: "zlist" }, d.mine.map((x) => h("li", {},
-      h("div", {}, h("strong", { text: `${x.title} (${x.cols}×${x.rows})` }), h("div", { class: "hint", text: `${fmtDate(x.created)}${x.price ? ` · ${fmt(x.price)} LC bezahlt` : ""}${x.reason ? " · " + x.reason : ""}` })),
+      h("div", {}, h("strong", { text: `${x.title} (${x.cols}×${x.rows})` }), h("div", { class: "hint", text: `${fmtDate(x.created)}${x.price ? ` · ${fmt(x.price)} LC bezahlt` : ""}${x.protect ? " · Kopierschutz" : ""}${x.reason ? " · " + x.reason : ""}` })),
       h("span", { class: "tag" + (x.status === "rejected" ? " bad" : x.status === "pending" ? "" : " ok"), text: STATUS[x.status] || x.status })))) : h("p", { class: "empty", text: "Du hast noch kein Bild beantragt." }));
   };
 
@@ -130,10 +133,33 @@ export async function renderBilder(root) {
       canvas, h("p", { class: "hint", text: "Die weißen Linien zeigen, wie das Bild auf die Karten verteilt wird." })),
     step(3, "Titel und Kosten",
       h("div", { class: "field" }, h("label", { for: "bild-titel", text: "Titel" }), title),
+      h("div", { class: "field" }, h("label", { for: "bild-schutz" }, protectBox, ` Kopierschutz${info.priceProtect > 0 ? ` (+${fmt(info.priceProtect)} LC pro Karte)` : ""}`),
+        h("p", { class: "hint", text: "Ohne Kopierschutz darf jeder Spieler dein Bild gegen Bezahlung kopieren. Mit Kopierschutz darfst nur du es kopieren." })),
       priceTxt, h("details", {}, h("summary", { text: "Preisliste ansehen" }), prices),
       h("div", { class: "row" }, send)),
-    mine);
+    mine, gallery);
   paintPrices();
+  const loadGallery = async () => {
+    let d;
+    try { d = await call("GET", "/api/images/gallery"); } catch (e) { clear(gallery); gallery.append(h("p", { class: "error-text", text: e.message })); return; }
+    clear(gallery);
+    gallery.append(h("h2", { text: "Bilder kopieren" }), h("p", { class: "hint", text: d.priceCopy > 0 ? `Eine Kopie kostet ${fmt(d.priceCopy)} LC pro Karte. Du bekommst sie ohne Neustart ins Inventar, sobald du online bist und Platz hast.` : "Der Kopie-Preis ist noch nicht festgelegt, Kopien sind gerade kostenlos." }));
+    if (!d.items.length) { gallery.append(h("p", { class: "empty", text: "Es gibt noch keine eingebauten Bilder." })); return; }
+    gallery.append(h("ul", { class: "zlist" }, d.items.map((x) => {
+      const view = h("div", { class: "bild-gitter bild-c" + x.cols });
+      let shown = false;
+      const look = h("button", { class: "btn btn-small", type: "button", text: "Ansehen", onclick: async () => {
+        if (shown) { clear(view); shown = false; look.textContent = "Ansehen"; return; }
+        try { const t = await call("GET", `/api/images/${x.id}/preview`); clear(view); for (const u of t.tiles) view.append(h("img", { src: u, alt: x.title, width: "128", height: "128" })); shown = true; look.textContent = "Verbergen"; } catch (e) { toast(e.message, "bad"); }
+      } });
+      const copy = x.copyable ? h("button", { class: "btn btn-small btn-primary", type: "button", text: x.price > 0 ? `Kopie bestellen (${fmt(x.price)} LC)` : "Kopie bestellen", onclick: async () => {
+        if (!(await confirmDialog({ title: "Kopie bestellen?", message: `„${x.title}“ von ${x.owner}: ${x.cols * x.rows} ${x.cols * x.rows === 1 ? "Karte" : "Karten"}${x.price > 0 ? `, ${fmt(x.price)} LC werden abgebucht` : ""}.`, confirmText: "Bestellen" }))) return;
+        try { await call("POST", `/api/images/${x.id}/copy`); toast("Kopie bestellt. Sie kommt ins Inventar, sobald du online bist und Platz hast."); await loadGallery(); } catch (e) { toast(e.message, "bad"); }
+      } }) : h("span", { class: "tag", text: "Kopierschutz" });
+      return h("li", { class: "bild-zeile" }, h("div", {}, h("strong", { text: `${x.title} (${x.cols}×${x.rows})` }), h("div", { class: "hint", text: `von ${x.owner}${x.protect ? " · geschützt" : ""}${x.mine ? " · dein Bild" : ""}` })), h("div", { class: "row" }, look, copy), view);
+    })));
+  };
   refresh();
   await loadMine();
+  await loadGallery();
 }

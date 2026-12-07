@@ -431,13 +431,15 @@ export async function renderAdminDevices(root) {
         await save({ blocks: [...d.cfg.blocks, { x: v.x, y: v.y, z: v.z, dim: v.dim, name: v.name }] }); toast("Eingetragen."); await reload(); }) }),
       h("p", { class: "hint", text: "Tipp: Löst ein Admin einen nicht eingetragenen Block aus, zeigt der Chat die Koordinaten zum Übernehmen." }));
     const prices = h("section", { class: "panel" }, h("h2", { text: "Festpreise für Geräte und Bilder" }),
-      h("p", { class: "muted", text: `Mobiles Kassensystem: ${fmt(d.cfg.price_hand || 0)} LC · Kassenblock: ${fmt(d.cfg.price_block || 0)} LC · Bild pro Karte: ${fmt(d.cfg.price_tile || 0)} LC. Alles einmalig, das Geld geht an die Bank. Bei 0 ist ein Gerät nicht kaufbar.` }),
+      h("p", { class: "muted", text: `Mobiles Kassensystem: ${fmt(d.cfg.price_hand || 0)} LC · Kassenblock: ${fmt(d.cfg.price_block || 0)} LC · Bild pro Karte: ${fmt(d.cfg.price_tile || 0)} LC · Kopierschutz pro Karte: ${fmt(d.cfg.price_protect || 0)} LC extra · Kopie pro Karte: ${fmt(d.cfg.price_copy || 0)} LC. Alles einmalig, das Geld geht an die Bank. Bei 0 ist ein Gerät nicht kaufbar.` }),
       h("button", { class: "btn", type: "button", text: "Preise ändern …", onclick: () => formDialog("Festpreise", [
         { id: "hand", label: "Mobiles Kassensystem in LC (einmalig)", type: "number", value: d.cfg.price_hand || 0 },
         { id: "block", label: "Kassenblock in LC (einmalig, teurer als das mobile Gerät)", type: "number", value: d.cfg.price_block || 0 },
-        { id: "tile", label: "Bild: LC pro Karte (ein 2×2-Bild kostet das Vierfache)", type: "number", value: d.cfg.price_tile || 0 }], "Speichern", async (v) => {
-        for (const x of [v.hand, v.block, v.tile]) if (!Number.isInteger(x) || x < 0) throw new Error("Bitte ganze Zahlen ab 0 eintragen.");
-        await save({ price_hand: v.hand, price_block: v.block, price_tile: v.tile }); toast("Gespeichert."); await reload(); }) }));
+        { id: "tile", label: "Bild: LC pro Karte (ein 2×2-Bild kostet das Vierfache)", type: "number", value: d.cfg.price_tile || 0 },
+        { id: "protect", label: "Kopierschutz: Aufpreis in LC pro Karte", type: "number", value: d.cfg.price_protect || 0 },
+        { id: "copy", label: "Kopie eines Bildes: LC pro Karte", type: "number", value: d.cfg.price_copy || 0 }], "Speichern", async (v) => {
+        for (const x of [v.hand, v.block, v.tile, v.protect, v.copy]) if (!Number.isInteger(x) || x < 0) throw new Error("Bitte ganze Zahlen ab 0 eintragen.");
+        await save({ price_hand: v.hand, price_block: v.block, price_tile: v.tile, price_protect: v.protect, price_copy: v.copy }); toast("Gespeichert."); await reload(); }) }));
     const openOrders = (d.orders || []).filter((o) => o.status === "open");
     const orders = h("section", { class: "panel" }, h("h2", { text: `Gerätebestellungen (${openOrders.length} offen)` }),
       (d.orders || []).length ? h("ul", { class: "zlist" }, d.orders.map((o) => h("li", {}, h("div", {}, h("strong", { text: `${o.kind === "hand" ? "Mobiles Kassensystem" : "Kassenblock"} für ${o.shop_name}` }), h("div", { class: "hint", text: `${fmt(o.price)} LC · bestellt von ${o.buyer} · ${fmtDate(o.created_at)}` })),
