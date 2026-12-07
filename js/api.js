@@ -84,7 +84,7 @@ async function loadItems() {
     return { d, j };
   });
   if (cached) {
-    fresh.then(({ j }) => { if (j !== cached && fastRoute()) window.dispatchEvent(new HashChangeEvent("hashchange")); }).catch(() => {});
+    fresh.then(({ j }) => { if (j !== cached && fastRoute() && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "") && !document.querySelector("dialog[open]")) window.dispatchEvent(new HashChangeEvent("hashchange")); }).catch(() => {});
     try { return JSON.parse(cached); } catch { /* kaputter Cache: auf frische Daten warten */ }
   }
   return (await fresh).d;

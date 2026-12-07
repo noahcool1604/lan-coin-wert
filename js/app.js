@@ -108,10 +108,19 @@ async function route() {
   } else cleanup = await renderAdminHub(main);
   if (titles[name]) main.prepend(tabBar(name));
   // Live: Seiten ohne Eingabefelder laden sich alle paar Sekunden von selbst neu.
-  const again = (fn) => async () => { const y = window.scrollY; await fn(); if (titles[name]) main.prepend(tabBar(name)); window.scrollTo(0, y); };
-  if (name === "laeden") setLive(again(() => renderLaeden(main, hash.split("/")[2] || "")));
-  else if (name === "ruhm") setLive(again(() => renderRuhm(main)));
-  else if (name === "benachr") setLive(again(() => renderNotifs(main)));
+  // Neu zeichnen nur, wenn sich wirklich etwas geändert hat: erst abseits der Seite aufbauen, dann vergleichen und austauschen.
+  const again = (fn) => async () => {
+    const y = window.scrollY;
+    const tmp = main.cloneNode(false);
+    await fn(tmp);
+    if (titles[name]) tmp.prepend(tabBar(name));
+    if (tmp.innerHTML === main.innerHTML) return;
+    main.replaceChildren(...tmp.childNodes);
+    window.scrollTo(0, y);
+  };
+  if (name === "laeden") setLive(again((root) => renderLaeden(root, hash.split("/")[2] || "")));
+  else if (name === "ruhm") setLive(again((root) => renderRuhm(root)));
+  else if (name === "benachr") setLive(again((root) => renderNotifs(root)));
   window.scrollTo(0, 0);
 }
 

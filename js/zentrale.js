@@ -362,6 +362,7 @@ export async function renderZentrale(root, opts = {}) {
     clear(body);
     body.append(views[tab]());
   }
+  let lastKey = "";
   async function load() {
     try { data = await call("GET", "/api/admin/overview"); } catch (e) {
       if (e.status === 401 || e.status === 403) { session.clear(); location.hash = "#/konto"; return; }
@@ -369,7 +370,10 @@ export async function renderZentrale(root, opts = {}) {
       return;
     }
     if (invActive) await refreshInv();
-    if (!dead) draw();
+    const key = JSON.stringify(data);
+    const a = document.activeElement;
+    const typing = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && body.contains(a);
+    if (!dead && key !== lastKey && !typing) { lastKey = key; draw(); }
   }
 
   root.append(h("section", { class: "panel" }, ...(opts.embedded ? [] : [h("h1", { text: "Admin-Zentrale" }), h("p", { class: "lead", text: "Spieler verwalten, bannen, teleportieren, Konten und Scoreboards ändern, Block-Inspektor vergeben. Aktionen laufen über den Spielserver." })]), ...(opts.sidebar ? [] : [tabs]), status, names), h("section", { class: "panel" }, body));
