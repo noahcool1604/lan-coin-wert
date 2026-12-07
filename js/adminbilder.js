@@ -4,7 +4,7 @@ import { h, clear, fmt, fmtDate, toast, confirmDialog } from "./ui.js";
 import { formDialog } from "./zentrale.js";
 
 const call = (method, path, body) => api.call(method, path, body);
-const STATUS = { pending: "Offen", approved: "Freigegeben", built: "Eingebaut", given: "Im Inventar", rejected: "Abgelehnt" };
+const STATUS = { delete_pending: "Wird beim Update gelöscht", pending: "Offen", approved: "Freigegeben", built: "Eingebaut", given: "Im Inventar", rejected: "Abgelehnt" };
 
 export async function renderAdminBilder(root) {
   const paint = async () => {
@@ -31,7 +31,10 @@ export async function renderAdminBilder(root) {
     root.append(
       h("section", { class: "panel" }, h("h1", { text: "Bildanträge" }), h("p", { class: "muted", text: `Preis pro Karte: ${fmt(d.priceTile || 0)} LC (unter Geräte einstellbar). Beim Freigeben zahlt der Spieler an die Bank. Freigegebene Bilder werden um 0 Uhr beim Server-Update eingebaut. Neue Anträge melden sich im Spiel und als Benachrichtigung auf der Website.` })),
       h("section", { class: "panel" }, h("h2", { text: `Offen (${pend.length})` }), pend.length ? h("ul", { class: "zlist" }, pend.map(row)) : h("p", { class: "empty", text: "Keine offenen Anträge." })),
-      h("section", { class: "panel" }, h("h2", { text: "Bearbeitet" }), rest.length ? h("ul", { class: "zlist" }, rest.map((x) => h("li", {}, h("div", {}, h("strong", { text: `${x.title} (${x.cols}×${x.rows})` }), h("div", { class: "hint", text: `${x.owner} · ${fmtDate(x.created)}${x.by ? " · von " + x.by : ""}${x.reason ? " · " + x.reason : ""}` })), h("span", { class: "tag" + (x.status === "rejected" ? " bad" : " ok"), text: STATUS[x.status] || x.status })))) : h("p", { class: "empty", text: "Noch nichts bearbeitet." })));
+      h("section", { class: "panel" }, h("h2", { text: "Bearbeitet" }), rest.length ? h("ul", { class: "zlist" }, rest.map((x) => h("li", {}, h("div", {}, h("strong", { text: `${x.title} (${x.cols}×${x.rows})` }), h("div", { class: "hint", text: `${x.owner} · ${fmtDate(x.created)}${x.by ? " · von " + x.by : ""}${x.reason ? " · " + x.reason : ""}` })), h("div", { class: "row" }, h("span", { class: "tag" + (x.status === "rejected" ? " bad" : " ok"), text: STATUS[x.status] || x.status }), ["approved", "built", "given"].includes(x.status) ? h("button", { class: "btn btn-small btn-danger", type: "button", text: "Aus dem Pack löschen", onclick: async () => {
+          if (!(await confirmDialog({ title: "Bild löschen?", message: `„${x.title}“ von ${x.owner} wird beim nächsten Update um 0 Uhr aus dem Pack entfernt. Karten, die schon im Inventar liegen, werden dann unbrauchbar. Es gibt keine automatische Rückzahlung.`, confirmText: "Löschen", danger: true }))) return;
+          try { await call("POST", "/api/admin/images/" + x.id, { action: "delete" }); toast("Zum Löschen vorgemerkt."); await reload(); } catch (e) { toast(e.message, "bad"); }
+        } }) : null)))) : h("p", { class: "empty", text: "Noch nichts bearbeitet." })));
   };
   await paint();
 }

@@ -7,7 +7,7 @@ const TILE = 128;
 const SIZES = [];
 for (let c = 1; c <= 4; c++) for (let r = 1; r <= 4; r++) SIZES.push([c, r]);
 SIZES.sort((a, b) => a[0] * a[1] - b[0] * b[1] || a[0] - b[0]);
-const STATUS = { pending: "Wartet auf einen Admin", approved: "Freigegeben, wird um 0 Uhr eingebaut", built: "Eingebaut, kommt nach dem Server-Update ins Inventar", given: "Im Inventar", rejected: "Abgelehnt" };
+const STATUS = { pending: "Wartet auf einen Admin", approved: "Freigegeben, wird um 0 Uhr eingebaut", delete_pending: "Wird entfernt", built: "Eingebaut, kommt nach dem Server-Update ins Inventar", given: "Im Inventar", rejected: "Abgelehnt" };
 
 function poster(g, bits) {
   const d = g.getImageData(0, 0, TILE, TILE), p = d.data, lv = (1 << bits) - 1;
@@ -26,8 +26,7 @@ export async function renderBilder(root) {
   let img = null;
   const title = h("input", { id: "bild-titel", type: "text", maxlength: "40", placeholder: "z. B. Skyline vom Spawn", autocomplete: "off" });
   const file = h("input", { id: "bild-datei", type: "file", accept: "image/*" });
-  const size = h("select", { id: "bild-groesse" }, SIZES.map(([c, r]) => h("option", { value: c + "x" + r, text: `${c}×${r} Karten (${c * r} ${c * r === 1 ? "Karte" : "Karten"})` })));
-  size.value = "1x1";
+  const size = { value: "1x1" };
   const fit = h("select", { id: "bild-modus" }, [["cover", "Zuschneiden: füllt die ganze Fläche"], ["contain", "Einpassen: zeigt das ganze Bild, mit Rand"]].map(([v, t]) => h("option", { value: v, text: t })));
   const canvas = h("canvas", { class: "bild-vorschau", "aria-label": "Vorschau des Bildes mit Kartenraster" });
   const priceTxt = h("p", { class: "hint" });
@@ -54,7 +53,7 @@ export async function renderBilder(root) {
     for (let x = 1; x < c; x++) { g.beginPath(); g.moveTo(x * TILE, 0); g.lineTo(x * TILE, r * TILE); g.stroke(); }
     for (let y = 1; y < r; y++) { g.beginPath(); g.moveTo(0, y * TILE); g.lineTo(c * TILE, y * TILE); g.stroke(); }
     const total = (info.priceTile || 0) * c * r;
-    priceTxt.textContent = info.priceTile > 0 ? `Kosten: ${fmt(total)} LC (${fmt(info.priceTile)} LC pro Karte). Das Geld wird erst abgebucht, wenn ein Admin das Bild freigibt.` : "Der Preis pro Karte ist noch nicht festgelegt.";
+    priceTxt.textContent = info.priceTile > 0 ? `Dein Bild besteht aus ${c * r} ${c * r === 1 ? "Karte" : "Karten"}: ${c * r} × ${fmt(info.priceTile)} LC = ${fmt(total)} LC. Abgebucht wird erst, wenn ein Admin das Bild freigibt. Du brauchst dafür genug LAN-Coins.` : "Der Preis pro Karte ist noch nicht festgelegt.";
   };
   const tilesOf = (c, r) => {
     const full = document.createElement("canvas");
@@ -82,7 +81,6 @@ export async function renderBilder(root) {
     try { img = await createImageBitmap(f); } catch { img = null; err.textContent = "Das Bild lässt sich nicht öffnen."; }
     refresh();
   });
-  size.addEventListener("change", refresh);
   fit.addEventListener("change", refresh);
   send.addEventListener("click", async () => {
     err.textContent = "";
@@ -110,16 +108,32 @@ export async function renderBilder(root) {
       h("span", { class: "tag" + (x.status === "rejected" ? " bad" : x.status === "pending" ? "" : " ok"), text: STATUS[x.status] || x.status })))) : h("p", { class: "empty", text: "Du hast noch kein Bild beantragt." }));
   };
 
+  const wSel = h("select", { id: "bild-breite", "aria-label": "Breite in Karten" }, [1, 2, 3, 4].map((n) => h("option", { value: String(n), text: `${n} breit` })));
+  const hSel = h("select", { id: "bild-hoehe", "aria-label": "Höhe in Karten" }, [1, 2, 3, 4].map((n) => h("option", { value: String(n), text: `${n} hoch` })));
+  wSel.addEventListener("change", () => { size.value = `${wSel.value}x${hSel.value}`; refresh(); });
+  hSel.addEventListener("change", () => { size.value = `${wSel.value}x${hSel.value}`; refresh(); });
+  const prices = h("ul", { class: "zlist" });
+  const paintPrices = () => {
+    clear(prices);
+    if (!(info.priceTile > 0)) { prices.append(h("li", {}, h("span", { text: "Der Preis ist noch nicht festgelegt." }))); return; }
+    for (const [c, r] of [[1, 1], [2, 1], [2, 2], [3, 2], [3, 3], [4, 4]]) prices.append(h("li", {}, h("span", { text: `${c}×${r} Karten (${c * r} ${c * r === 1 ? "Karte" : "Karten"})` }), h("strong", { text: `${fmt(info.priceTile * c * r)} LC` })));
+  };
+  const step = (n, title, ...kids) => h("section", { class: "panel" }, h("h2", { text: `${n}. ${title}` }), ...kids);
   root.append(
-    h("section", { class: "panel" }, h("h1", { text: "Bilder" }),
-      h("p", { class: "lead", text: "Lade ein Bild hoch. Gibt ein Admin es frei, bekommst du es als Item und hängst es in Rahmen an die Wand. Größere Bilder bestehen aus mehreren Karten, die du nebeneinander aufhängst." }),
-      h("div", { class: "field" }, h("label", { for: "bild-titel", text: "Titel" }), title),
-      h("div", { class: "field" }, h("label", { for: "bild-datei", text: "Bild" }), file),
-      h("div", { class: "field" }, h("label", { for: "bild-groesse", text: "Größe" }), size),
+    h("section", { class: "panel" }, h("h1", { text: "Bilder für den Server" }),
+      h("p", { class: "lead", text: "Lade ein eigenes Bild hoch. Ein Admin prüft es und gibt es frei. Du bekommst es als Item und hängst es in Rahmen an die Wand. Große Bilder bestehen aus mehreren Karten, die du nebeneinander aufhängst." }),
+      h("p", { class: "hint", text: "Ablauf: Antrag senden, Admin gibt frei (dabei zahlst du die LAN-Coins), der Server wird um 0 Uhr aktualisiert, danach liegt das Bild in deinem Inventar." })),
+    step(1, "Bild auswählen", h("div", { class: "field" }, h("label", { for: "bild-datei", text: "Bilddatei" }), file), err),
+    step(2, "Größe und Ausschnitt",
+      h("div", { class: "row" }, h("div", { class: "field" }, h("label", { for: "bild-breite", text: "Breite" }), wSel), h("div", { class: "field" }, h("label", { for: "bild-hoehe", text: "Höhe" }), hSel)),
       h("div", { class: "field" }, h("label", { for: "bild-modus", text: "Anpassung" }), fit),
-      canvas, priceTxt, err, h("div", { class: "row" }, send),
-      h("p", { class: "hint", text: "Das Bild wird im Browser verkleinert (128 Pixel pro Karte) und erst beim Senden hochgeladen. Nach der Freigabe wird der Server um 0 Uhr aktualisiert und das Bild eingebaut. Danach bekommst du die Karten ins Inventar, sobald du online bist und genug Platz hast." })),
+      canvas, h("p", { class: "hint", text: "Die weißen Linien zeigen, wie das Bild auf die Karten verteilt wird." })),
+    step(3, "Titel und Kosten",
+      h("div", { class: "field" }, h("label", { for: "bild-titel", text: "Titel" }), title),
+      priceTxt, h("details", {}, h("summary", { text: "Preisliste ansehen" }), prices),
+      h("div", { class: "row" }, send)),
     mine);
+  paintPrices();
   refresh();
   await loadMine();
 }
