@@ -108,7 +108,12 @@ export async function renderBilder(root) {
     clear(mine);
     mine.append(h("h2", { text: "Meine Anträge" }), d.mine.length ? h("ul", { class: "zlist" }, d.mine.map((x) => h("li", {},
       h("div", {}, h("strong", { text: `${x.title} (${x.cols}×${x.rows})` }), h("div", { class: "hint", text: `${fmtDate(x.created)}${x.price ? ` · ${fmt(x.price)} LC bezahlt` : ""}${x.protect ? " · Kopierschutz" : ""}${x.reason ? " · " + x.reason : ""}` })),
-      h("span", { class: "tag" + (x.status === "rejected" ? " bad" : x.status === "pending" ? "" : " ok"), text: STATUS[x.status] || x.status })))) : h("p", { class: "empty", text: "Du hast noch kein Bild beantragt." }));
+      h("div", { class: "row" }, h("span", { class: "tag" + (x.status === "rejected" ? " bad" : x.status === "pending" ? "" : " ok"), text: STATUS[x.status] || x.status }),
+        h("button", { class: "btn btn-small btn-danger", type: "button", text: "Entfernen", onclick: async () => {
+          const eingebaut = ["approved", "built", "given"].includes(x.status);
+          if (!(await confirmDialog({ title: "Bild entfernen?", message: eingebaut ? `„${x.title}“ wird beim nächsten Update um 0 Uhr aus dem Pack entfernt. Karten im Inventar werden dann unbrauchbar. Bezahlte LAN-Coins gibt es nicht zurück.` : `„${x.title}“ wird gelöscht.`, confirmText: "Entfernen", danger: true }))) return;
+          try { await call("POST", "/api/images/" + x.id + "/delete", {}); toast(eingebaut ? "Zum Entfernen vorgemerkt." : "Entfernt."); await loadMine(); } catch (e) { toast(e.message, "bad"); }
+        } }))))) : h("p", { class: "empty", text: "Du hast noch kein Bild beantragt." }));
   };
 
   const wSel = h("select", { id: "bild-breite", "aria-label": "Breite in Karten" }, [1, 2, 3, 4].map((n) => h("option", { value: String(n), text: `${n} breit` })));
