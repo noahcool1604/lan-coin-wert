@@ -4,8 +4,9 @@ import { h, clear, fmt, fmtDate, toast, confirmDialog } from "./ui.js";
 
 const call = (method, path, body) => api.call(method, path, body);
 const TILE = 128;
+const MAXN = 5;
 const SIZES = [];
-for (let c = 1; c <= 4; c++) for (let r = 1; r <= 4; r++) SIZES.push([c, r]);
+for (let c = 1; c <= MAXN; c++) for (let r = 1; r <= MAXN; r++) SIZES.push([c, r]);
 SIZES.sort((a, b) => a[0] * a[1] - b[0] * b[1] || a[0] - b[0]);
 const STATUS = { pending: "Wartet auf einen Admin", approved: "Freigegeben, wird um 0 Uhr eingebaut", delete_pending: "Wird entfernt", built: "Eingebaut, kommt nach dem Server-Update ins Inventar", given: "Im Inventar", rejected: "Abgelehnt" };
 
@@ -116,15 +117,15 @@ export async function renderBilder(root) {
         } }))))) : h("p", { class: "empty", text: "Du hast noch kein Bild beantragt." }));
   };
 
-  const wSel = h("select", { id: "bild-breite", "aria-label": "Breite in Karten" }, [1, 2, 3, 4].map((n) => h("option", { value: String(n), text: `${n} breit` })));
-  const hSel = h("select", { id: "bild-hoehe", "aria-label": "Höhe in Karten" }, [1, 2, 3, 4].map((n) => h("option", { value: String(n), text: `${n} hoch` })));
+  const wSel = h("select", { id: "bild-breite", "aria-label": "Breite in Karten" }, Array.from({ length: MAXN }, (_, i) => i + 1).map((n) => h("option", { value: String(n), text: `${n} breit` })));
+  const hSel = h("select", { id: "bild-hoehe", "aria-label": "Höhe in Karten" }, Array.from({ length: MAXN }, (_, i) => i + 1).map((n) => h("option", { value: String(n), text: `${n} hoch` })));
   wSel.addEventListener("change", () => { size.value = `${wSel.value}x${hSel.value}`; refresh(); });
   hSel.addEventListener("change", () => { size.value = `${wSel.value}x${hSel.value}`; refresh(); });
   const prices = h("ul", { class: "zlist" });
   const paintPrices = () => {
     clear(prices);
     if (!(info.priceTile > 0)) { prices.append(h("li", {}, h("span", { text: "Der Preis ist noch nicht festgelegt." }))); return; }
-    for (const [c, r] of [[1, 1], [2, 1], [2, 2], [3, 2], [3, 3], [4, 4]]) prices.append(h("li", {}, h("span", { text: `${c}×${r} Karten (${c * r} ${c * r === 1 ? "Karte" : "Karten"})` }), h("strong", { text: `${fmt(info.priceTile * c * r)} LC` })));
+    for (const [c, r] of [[1, 1], [2, 1], [2, 2], [3, 2], [3, 3], [4, 4], [5, 5]]) prices.append(h("li", {}, h("span", { text: `${c}×${r} Karten (${c * r} ${c * r === 1 ? "Karte" : "Karten"})` }), h("strong", { text: `${fmt(info.priceTile * c * r)} LC` })));
   };
   const step = (n, title, ...kids) => h("section", { class: "panel" }, h("h2", { text: `${n}. ${title}` }), ...kids);
   root.append(
