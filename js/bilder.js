@@ -1,12 +1,12 @@
-// Bilder: Foto hochladen, Größe wählen. Ein Admin gibt es frei, danach kommt es als Item ins Spiel.
+
+ // Bilder: Foto hochladen, Größe wählen. Ein Admin gibt es frei, danach kommt es als Item ins Spiel.
 import { api, session } from "./api.js";
 import { h, clear, fmt, fmtDate, toast, confirmDialog } from "./ui.js";
 
 const call = (method, path, body) => api.call(method, path, body);
 const TILE = 128;
-const MAXN = 5;
 const SIZES = [];
-for (let c = 1; c <= MAXN; c++) for (let r = 1; r <= MAXN; r++) SIZES.push([c, r]);
+for (let c = 1; c <= 5; c++) for (let r = 1; r <= 5; r++) SIZES.push([c, r]);
 SIZES.sort((a, b) => a[0] * a[1] - b[0] * b[1] || a[0] - b[0]);
 const STATUS = { pending: "Wartet auf einen Admin", approved: "Freigegeben, wird um 0 Uhr eingebaut", delete_pending: "Wird entfernt", built: "Eingebaut, kommt nach dem Server-Update ins Inventar", given: "Im Inventar", rejected: "Abgelehnt" };
 
@@ -117,8 +117,8 @@ export async function renderBilder(root) {
         } }))))) : h("p", { class: "empty", text: "Du hast noch kein Bild beantragt." }));
   };
 
-  const wSel = h("select", { id: "bild-breite", "aria-label": "Breite in Karten" }, Array.from({ length: MAXN }, (_, i) => i + 1).map((n) => h("option", { value: String(n), text: `${n} breit` })));
-  const hSel = h("select", { id: "bild-hoehe", "aria-label": "Höhe in Karten" }, Array.from({ length: MAXN }, (_, i) => i + 1).map((n) => h("option", { value: String(n), text: `${n} hoch` })));
+  const wSel = h("select", { id: "bild-breite", "aria-label": "Breite in Karten" }, [1, 2, 3, 4, 5].map((n) => h("option", { value: String(n), text: `${n} breit` })));
+  const hSel = h("select", { id: "bild-hoehe", "aria-label": "Höhe in Karten" }, [1, 2, 3, 4, 5].map((n) => h("option", { value: String(n), text: `${n} hoch` })));
   wSel.addEventListener("change", () => { size.value = `${wSel.value}x${hSel.value}`; refresh(); });
   hSel.addEventListener("change", () => { size.value = `${wSel.value}x${hSel.value}`; refresh(); });
   const prices = h("ul", { class: "zlist" });
