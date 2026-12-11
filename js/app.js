@@ -14,6 +14,7 @@ import { setLive } from "./live.js";
 import { mountNotrufButton } from "./notruf.js";
 import { renderEinsatz, einsatzMember } from "./einsatz.js";
 import { renderBilder } from "./bilder.js";
+import { renderBeitreten } from "./beitreten.js";
 import { renderDienste, renderWirtschaft, renderRechner, renderListe, featureOverview } from "./pages.js";
 
 const main = document.getElementById("main");
@@ -24,6 +25,7 @@ let cleanup = null;
 // Unterreiter der Seite "Preise"
 const TABS = [
   ["list", "#/", "Items", "Preise – LAN-Coin Wert"],
+  ["beitreten", "#/beitreten", "Beitreten", "Beitreten – LAN-Coin Wert"],
   ["dienste", "#/dienste", "Dienste", "Dienste – LAN-Coin Wert"],
   ["wirtschaft", "#/wirtschaft", "Wirtschaft", "Wirtschaft – LAN-Coin Wert"],
   ["rechner", "#/rechner", "Rechner", "Rechner – LAN-Coin Wert"],
@@ -38,7 +40,7 @@ const GROUPS = [
   ["Preise", ["list", "rechner"]],
   ["Läden", ["laeden", "bilder"]],
   ["Welt", ["karte", "ruhm"]],
-  ["Server", ["dienste", "wirtschaft"]],
+  ["Server", ["beitreten", "dienste", "wirtschaft"]],
 ];
 const tabOf = (n) => TABS.find(([x]) => x === n);
 const groupOf = (n) => GROUPS.find(([, ns]) => ns.includes(n));
@@ -94,6 +96,7 @@ async function route() {
   const titles = Object.fromEntries(TABS.map(([n, , , t]) => [n, t]));
   document.title = titles[name] || (name === "liste" ? "Geteilte Liste – LAN-Coin Wert" : name === "konto" ? "Konto – LAN-Coin Wert" : name === "benachr" ? "Benachrichtigungen – LAN-Coin Wert" : name === "warenkorb" ? "Warenkorb – LAN-Coin Wert" : "Admin – LAN-Coin Wert");
   if (name === "list") await renderList(main);
+  else if (name === "beitreten") renderBeitreten(main);
   else if (name === "dienste") renderDienste(main);
   else if (name === "wirtschaft") renderWirtschaft(main);
   else if (name === "rechner") await renderRechner(main);

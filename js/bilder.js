@@ -162,7 +162,7 @@ export async function renderBilder(root) {
         if (!(await confirmDialog({ title: "Kopie bestellen?", message: `„${x.title}“ von ${x.owner}: ${x.cols * x.rows} ${x.cols * x.rows === 1 ? "Karte" : "Karten"}${x.price > 0 ? `, ${fmt(x.price)} LC werden abgebucht` : ""}.`, confirmText: "Bestellen" }))) return;
         try { await call("POST", `/api/images/${x.id}/copy`); toast("Kopie bestellt. Sie kommt ins Inventar, sobald du online bist und Platz hast."); await loadGallery(); } catch (e) { toast(e.message, "bad"); }
       } }) : h("span", { class: "tag", text: "Kopierschutz" });
-      return h("li", { class: "bild-zeile" }, h("div", {}, h("strong", { text: `${x.title} (${x.cols}×${x.rows})` }), h("div", { class: "hint", text: `von ${x.owner}${x.protect ? " · geschützt" : ""}${x.mine ? " · dein Bild" : ""}` })), h("div", { class: "row" }, look, copy), view);
+      return h("li", { class: "bild-zeile" }, h("div", {}, h("strong", { text: `${x.title} (${x.cols}×${x.rows})` }), h("div", { class: "hint", text: `von ${x.owner}${x.protect ? " · geschützt" : ""}${x.mine ? " · dein Bild" : ""}` })), h("div", { class: "row" }, (x.protect && !x.mine) ? h("span", { class: "hint", text: "Kopiergeschützt: keine Vorschau" }) : look, copy), view);
     })));
   };
   refresh();
