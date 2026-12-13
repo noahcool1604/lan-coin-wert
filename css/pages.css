@@ -64,3 +64,8 @@
 .bild-zeile { display: block; }
 
 .pickres { max-height: 22rem; overflow-y: auto; }
+
+/* Animierte Karten (GIF): senkrechter Streifen, der in Schritten durchläuft */
+.anim-tile { width: 100%; aspect-ratio: 1; background-image: var(--src); background-repeat: no-repeat; background-size: 100% calc(100% * var(--n)); background-position: 0 0; image-rendering: pixelated; animation: lc-strip calc(var(--n) * 200ms) steps(var(--n)) infinite; }
+@keyframes lc-strip { to { background-position-y: calc(var(--n) * 100% / (var(--n) - 1)); } }
+@media (prefers-reduced-motion: reduce) { .anim-tile { animation: none; } }
