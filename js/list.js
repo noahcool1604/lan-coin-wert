@@ -1,6 +1,7 @@
 import { api } from "./api.js";
 import { h, clear, fmt, fmtDate, openDialog, iconId, toneOf, firstLetter, stackText, showTip, hideTip } from "./ui.js";
 import { spriteFor } from "./fx.js";
+import { packOf } from "./pack.js";
 import { addDots, itemShops, loadShops } from "./shops.js";
 
 const SAVE = "lancoin.filter";
@@ -18,7 +19,7 @@ function filtered() {
     if (state.wert === "with" && it.wert === null) return false;
     if (state.wert === "without" && it.wert !== null) return false;
     if (!q) return true;
-    return plain(it.name).includes(q) || plain(it.beschreibung).includes(q) || plain(it.kategorie).includes(q) || mcId(it).includes(q.replace(/\s+/g, "_"));
+    return plain(it.name).includes(q) || plain(it.altName).includes(q) || plain(it.beschreibung).includes(q) || plain(it.kategorie).includes(q) || mcId(it).includes(q.replace(/\s+/g, "_"));
   });
   const [key, dir] = state.sort.split("-");
   const sign = dir === "desc" ? -1 : 1;
@@ -113,6 +114,12 @@ function texSrc(it) {
   return id ? `assets/icons/${id}.png` : "";
 }
 export function texNode(it, cls) {
+  const pk = packOf(it.icon);
+  if (pk) {
+    const pimg = h("img", { class: cls, src: `assets/pack/${pk.tex}.png`, alt: "", width: 32, height: 32, loading: "lazy" });
+    pimg.addEventListener("error", () => pimg.replaceWith(h("span", { class: "letter", "aria-hidden": "true", text: firstLetter(it.name) })), { once: true });
+    return pimg;
+  }
   const sp = spriteFor(it.icon);
   if (sp) {
     const s = h("span", { class: cls + " sp", "aria-hidden": "true" });

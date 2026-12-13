@@ -1,5 +1,6 @@
 import { API_BASE } from "./config.js";
 import { prefetchIcons } from "./fx.js";
+import { applyPack } from "./pack.js";
 
 const KEY = "lancoin.session";
 
@@ -85,9 +86,11 @@ async function loadItems() {
   });
   if (cached) {
     fresh.then(({ j }) => { if (j !== cached && fastRoute() && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "") && !document.querySelector("dialog[open]")) window.dispatchEvent(new HashChangeEvent("hashchange")); }).catch(() => {});
-    try { return JSON.parse(cached); } catch { /* kaputter Cache: auf frische Daten warten */ }
+    try { const c = JSON.parse(cached); applyPack(c.items); return c; } catch { /* kaputter Cache: auf frische Daten warten */ }
   }
-  return (await fresh).d;
+  const out = (await fresh).d;
+  applyPack(out.items);
+  return out;
 }
 
 export const api = {

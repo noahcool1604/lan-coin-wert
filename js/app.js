@@ -1,5 +1,6 @@
 import { session } from "./api.js";
 import { atlasReady } from "./fx.js";
+import { packReady } from "./pack.js";
 import { h, clear, loadIconData } from "./ui.js";
 import { renderList } from "./list.js";
 import { renderAccount } from "./account.js";
@@ -171,7 +172,7 @@ window.addEventListener("beforeinstallprompt", (e) => {
 });
 window.addEventListener("appinstalled", () => { for (const b of document.querySelectorAll(".install-btn")) b.remove(); });
 if (/iphone|ipad/i.test(navigator.userAgent) && !navigator.standalone) foot.append(h("p", { class: "hint", text: "Auf dem iPhone: Teilen-Symbol, dann „Zum Home-Bildschirm“, um die Seite als App zu starten." }));
-await Promise.all([loadIconData(), atlasReady]);
+await Promise.all([loadIconData(), atlasReady, packReady]);
 route();
 startStatus();
 startNotifPoll();

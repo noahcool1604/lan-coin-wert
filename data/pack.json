@@ -1,0 +1,57 @@
+{
+ "item_bow": {
+  "tex": "bow",
+  "name": "Bogen"
+ },
+ "item_cooked_chicken": {
+  "tex": "cooked_chicken",
+  "name": "Chicken Wing"
+ },
+ "item_diamond_axe": {
+  "tex": "diamond_axe",
+  "name": "Diamantaxt"
+ },
+ "item_diamond_sword": {
+  "tex": "diamond_sword",
+  "name": "Diamantschwert"
+ },
+ "item_elytra": {
+  "tex": "elytra",
+  "name": "Elytren"
+ },
+ "item_emerald": {
+  "tex": "emerald",
+  "name": "Lan Euro"
+ },
+ "item_iron_axe": {
+  "tex": "iron_axe",
+  "name": "Eisenaxt"
+ },
+ "item_iron_sword": {
+  "tex": "iron_sword",
+  "name": "Eisenschwert"
+ },
+ "item_netherite_axe": {
+  "tex": "netherite_axe",
+  "name": "Netherit-Axt"
+ },
+ "item_netherite_sword": {
+  "tex": "netherite_sword",
+  "name": "Netheritschwert"
+ },
+ "item_totem_of_undying": {
+  "tex": "totem",
+  "name": "Totem der Unsterblichkeit"
+ },
+ "item_trident": {
+  "tex": "trident",
+  "name": "Dreizack"
+ },
+ "item_baked_potato": {
+  "tex": "baked_potato",
+  "name": "Pommes"
+ },
+ "item_music_disc_blocks": {
+  "tex": "music_disc_blocks"
+ }
+}
