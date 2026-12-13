@@ -15,7 +15,6 @@ import { mountNotrufButton } from "./notruf.js";
 import { renderEinsatz, einsatzMember } from "./einsatz.js";
 import { renderBilder } from "./bilder.js";
 import { renderBeitreten } from "./beitreten.js";
-import { mountTour } from "./tour.js";
 import { renderDienste, renderWirtschaft, renderRechner, renderListe, featureOverview } from "./pages.js";
 
 const main = document.getElementById("main");
@@ -44,6 +43,18 @@ const GROUPS = [
   ["Welt", ["karte", "ruhm"]],
   ["Server", ["beitreten", "dienste", "wirtschaft"]],
 ];
+// Kurze Erklärung zu jeder Seite: steht unter den Reitern, damit man weiß, wo was ist.
+const HINTS = {
+  list: "Alle Gegenstände mit ihrem Wert in LAN-Coins. Suchen, filtern, antippen für Details.",
+  rechner: "Mehrere Gegenstände zu einem Gesamtpreis zusammenrechnen.",
+  laeden: "Die Läden der Spieler und was sie anbieten.",
+  bilder: "Eigene Fotos als Wandbild ins Spiel bringen (Anmeldung nötig).",
+  karte: "Läden und wichtige Orte der Welt auf der Karte.",
+  ruhm: "Ranglisten der Spieler.",
+  beitreten: "So kommst du auf den Server.",
+  dienste: "Hotels und Gericht mit ihren Preisen.",
+  wirtschaft: "Richtwerte, damit die Wirtschaft fair bleibt.",
+};
 const tabOf = (n) => TABS.find(([x]) => x === n);
 const groupOf = (n) => GROUPS.find(([, ns]) => ns.includes(n));
 let curName = "list";
@@ -71,11 +82,16 @@ function drawNav(route) {
 function tabBar(route) {
   const g = groupOf(route);
   if (!g || g[1].length < 2) return document.createDocumentFragment();
-  return h(
-    "div",
-    { class: "chips subtabs", role: "navigation", "aria-label": g[0] },
-    g[1].map(tabOf).map(([n, href, text]) => h("a", { class: "chip", href, text, "aria-current": n === route ? "page" : undefined, "aria-pressed": String(n === route) }))
+  const frag = document.createDocumentFragment();
+  frag.append(
+    h(
+      "div",
+      { class: "chips subtabs", role: "navigation", "aria-label": g[0] },
+      g[1].map(tabOf).map(([n, href, text]) => h("a", { class: "chip", href, text, title: HINTS[n] || "", "aria-current": n === route ? "page" : undefined, "aria-pressed": String(n === route) }))
+    )
   );
+  if (HINTS[route]) frag.append(h("p", { class: "subhint", text: HINTS[route] }));
+  return frag;
 }
 
 async function route() {
@@ -158,7 +174,7 @@ route();
 startStatus();
 startNotifPoll();
 mountNotrufButton();
-mountTour();
+
 checkEinsatz();
 
 if ("serviceWorker" in navigator) {

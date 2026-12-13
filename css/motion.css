@@ -36,3 +36,6 @@
 
 /* Keine erneuten Einblend-Effekte, wenn sich die Seite von selbst aktualisiert */
 main.settled .svc-list li, main.settled .stats .stat, main.settled .big-value img, main.settled .calc-list li.rowin { animation: none; }
+
+.subhint { margin: 6px 2px 14px; font-size: 14px; opacity: .8; }
+.tour-fab { display: none !important; }
