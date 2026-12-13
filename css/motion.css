@@ -33,3 +33,6 @@
   .notruf-fab { transition: transform .12s cubic-bezier(.2, 1.5, .4, 1), filter .12s; }
   .notruf-fab:hover { transform: scale(1.06); }
 }
+
+/* Keine erneuten Einblend-Effekte, wenn sich die Seite von selbst aktualisiert */
+main.settled .svc-list li, main.settled .stats .stat, main.settled .big-value img, main.settled .calc-list li.rowin { animation: none; }

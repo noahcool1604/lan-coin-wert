@@ -131,11 +131,12 @@ async function route() {
   else if (name === "benachr") setLive(again((root) => renderNotifs(root)));
   window.scrollTo(0, 0);
   // Seitenwechsel: Inhalte blenden einmal weich ein (nicht bei den automatischen Auffrischungen)
-  main.classList.remove("enter");
+  main.classList.remove("enter", "settled");
   void main.offsetWidth;
   main.classList.add("enter");
   clearTimeout(enterT);
-  enterT = setTimeout(() => main.classList.remove("enter"), 900);
+  // Danach "settled": Einblend-Animationen laufen bei den automatischen Auffrischungen nicht noch einmal ab.
+  enterT = setTimeout(() => { main.classList.remove("enter"); main.classList.add("settled"); }, 1100);
 }
 
 window.addEventListener("hashchange", route);
