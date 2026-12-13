@@ -61,3 +61,5 @@
 
 .tour-block { position: fixed; display: none; background: transparent; cursor: default; }
 .tour-card.clickstep { border-color: var(--coin); }
+.tour { pointer-events: none; }
+.tour-shield, .tour-block, .tour-card { pointer-events: auto; }
