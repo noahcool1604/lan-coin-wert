@@ -54,7 +54,7 @@ export async function renderBilder(root) {
   // Bei einer Animation: wie viele Einzelbilder passen in diese Größe, und wie schnell? (Spiel: 20 Ticks pro Sekunde)
   const animPlan = (c, r) => {
     if (!anim) return null;
-    const n = Math.max(1, Math.min(anim.frames.length, 20, Math.floor(64 / (c * r))));
+    const n = Math.max(1, Math.min(anim.frames.length, 40, Math.floor(300 / (c * r))));
     const pick = Array.from({ length: n }, (_, i) => Math.floor((i * anim.frames.length) / n));
     const ticks = Math.max(1, Math.min(40, Math.round(anim.total / n / 50)));
     return { n, pick, ticks };
@@ -77,7 +77,7 @@ export async function renderBilder(root) {
     if (plan) {
       cur %= plan.n;
       playT = setInterval(() => { if (!canvas.isConnected) { clearInterval(playT); return; } cur = (cur + 1) % plan.n; drawGrid(c, r, plan); }, plan.ticks * 50);
-      animInfo.textContent = `Animation: ${plan.n} von ${anim.frames.length} Einzelbildern, ${(20 / plan.ticks).toFixed(1).replace(".", ",")} Bilder pro Sekunde. Je größer das Bild, desto weniger Einzelbilder passen hinein (insgesamt höchstens 64 Karten-Bilder, nicht mehr als 20 pro Karte).`;
+      animInfo.textContent = `Animation: ${plan.n} von ${anim.frames.length} Einzelbildern, ${(20 / plan.ticks).toFixed(1).replace(".", ",")} Bilder pro Sekunde. Je größer das Bild, desto weniger Einzelbilder passen hinein (höchstens 40 pro Karte und 300 Karten-Bilder insgesamt).`;
     } else animInfo.textContent = "";
     drawGrid(c, r, plan);
   };
@@ -92,7 +92,7 @@ export async function renderBilder(root) {
   const tilesAnim = (c, r, plan) => {
     const out = [];
     const fulls = plan.pick.map((fi) => { const f = document.createElement("canvas"); paint(f, c, r, anim.frames[fi]); return f; });
-    const maxLen = Math.min(3e4 * plan.n + 18000, Math.floor(2.7e6 / (c * r)));
+    const maxLen = 3e4 * plan.n + 18000;
     for (let y = 0; y < r; y++) for (let x = 0; x < c; x++) {
       const t = document.createElement("canvas");
       t.width = TILE; t.height = TILE * plan.n;
@@ -161,12 +161,25 @@ export async function renderBilder(root) {
     send.disabled = true;
     try {
       const plan = animPlan(c, r);
-      const tiles = plan ? tilesAnim(c, r, plan) : tilesOf(c, r);
-      await call("POST", "/api/images", { title: t, cols: c, rows: r, tiles, protect: protectBox.checked, ...(plan ? { frames: plan.n, ticks: plan.ticks } : {}) });
+      if (plan) {
+        // GIF: erst den Antrag anlegen, dann jede Karte einzeln senden, zuletzt abschließen
+        send.textContent = "Bereite Bilder vor …";
+        await new Promise((ok) => setTimeout(ok, 30));
+        const tiles = tilesAnim(c, r, plan);
+        const start = await call("POST", "/api/images", { title: t, cols: c, rows: r, chunked: true, protect: protectBox.checked, frames: plan.n, ticks: plan.ticks });
+        for (let i = 0; i < tiles.length; i++) {
+          send.textContent = `Sende Karte ${i + 1} von ${tiles.length} …`;
+          await call("POST", `/api/images/${start.id}/tile`, { idx: i, data: tiles[i] });
+        }
+        await call("POST", `/api/images/${start.id}/finish`, {});
+      } else {
+        await call("POST", "/api/images", { title: t, cols: c, rows: r, tiles: tilesOf(c, r), protect: protectBox.checked });
+      }
       toast("Antrag gesendet. Ein Admin prüft dein Bild.");
       title.value = ""; file.value = ""; img = null; anim = null; protectBox.checked = false; refresh();
       await loadMine();
     } catch (e) { err.textContent = e.message; }
+    send.textContent = "Antrag senden";
     send.disabled = false;
   });
 
