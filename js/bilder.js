@@ -55,12 +55,12 @@ export async function renderBilder(root) {
   const animPlan = (c, r) => {
     if (!anim) return null;
     // Alle Einzelbilder des GIFs werden übernommen (bis 60). Damit das Spiel wenig Speicher braucht,
-    // sinkt dafür die Auflösung pro Karte: 128, 64 oder 32 Pixel (Pixelbudget gesamt ca. 3 Mio.).
+    // sinkt dafür die Auflösung pro Karte: 128, 64, 32 oder 16 Pixel (Pixelbudget gesamt ca. 0,5 Mio.).
     const n = Math.max(1, Math.min(anim.frames.length, 60));
     const pick = Array.from({ length: n }, (_, i) => Math.floor((i * anim.frames.length) / n));
     const ticks = Math.max(1, Math.min(40, Math.round(anim.total / n / 50)));
     const tf = c * r * n;
-    const res = tf * 128 * 128 <= 3e6 ? 128 : tf * 64 * 64 <= 3e6 ? 64 : 32;
+    const res = tf * 128 * 128 <= 5e5 ? 128 : tf * 64 * 64 <= 5e5 ? 64 : tf * 32 * 32 <= 5e5 ? 32 : 16;
     return { n, pick, ticks, res };
   };
   const paint = (cv, c, r, src = img) => {
