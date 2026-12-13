@@ -31,7 +31,7 @@ export function renderBeitreten(root) {
       h("p", { class: "lead", text: "Minecraft Bedrock mit eigener Währung (LAN-Coins), Bank, Läden, Hotels und Gericht." }),
       h("div", { class: "join-fields" }, field("Serveradresse", HOST), field("Port", PORT)),
       h("p", { class: "hint", text: "19132 ist der Standard-Port von Minecraft Bedrock. Du musst ihn trotzdem eintragen, wenn dein Spiel danach fragt." }),
-      h("div", { class: "row" }, h("button", { class: "btn btn-primary", type: "button", text: "Geführte Tour starten", onclick: () => startTour(0) }), h("span", { class: "muted", text: "Zeigt dir jede Seite der Website in 13 kurzen Schritten." }))),
+      h("div", { class: "row" }, h("button", { class: "btn btn-primary", type: "button", text: "Geführte Tour starten", onclick: () => startTour(0) }), h("span", { class: "muted", text: "Zeigt dir jede Seite der Website. Die markierten Knöpfe klickst du selbst." }))),
     h("section", { class: "panel" },
       h("h2", { text: "So kommst du rein" }),
       steps(["Minecraft Bedrock starten und auf „Spielen“ tippen.", "Den Reiter „Server“ öffnen und „Server hinzufügen“ wählen.", "Einen Namen frei wählen, Adresse und Port von oben eintragen, speichern und beitreten."]),
