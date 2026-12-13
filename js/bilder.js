@@ -60,7 +60,7 @@ export async function renderBilder(root) {
     const pick = Array.from({ length: n }, (_, i) => Math.floor((i * anim.frames.length) / n));
     const ticks = Math.max(1, Math.min(40, Math.round(anim.total / n / 50)));
     const tf = c * r * n;
-    const res = tf * 128 * 128 <= 5e5 ? 128 : tf * 64 * 64 <= 5e5 ? 64 : tf * 32 * 32 <= 5e5 ? 32 : 16;
+    const res = tf * 128 * 128 <= 6e5 ? 128 : tf * 64 * 64 <= 6e5 ? 64 : tf * 32 * 32 <= 6e5 ? 32 : 16;
     return { n, pick, ticks, res };
   };
   const paint = (cv, c, r, src = img) => {
