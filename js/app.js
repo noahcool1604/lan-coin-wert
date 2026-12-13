@@ -15,12 +15,14 @@ import { mountNotrufButton } from "./notruf.js";
 import { renderEinsatz, einsatzMember } from "./einsatz.js";
 import { renderBilder } from "./bilder.js";
 import { renderBeitreten } from "./beitreten.js";
+import { mountTour } from "./tour.js";
 import { renderDienste, renderWirtschaft, renderRechner, renderListe, featureOverview } from "./pages.js";
 
 const main = document.getElementById("main");
 const nav = document.getElementById("nav");
 const footAdmin = document.getElementById("foot-admin");
 let cleanup = null;
+let enterT = 0;
 
 // Unterreiter der Seite "Preise"
 const TABS = [
@@ -128,6 +130,12 @@ async function route() {
   else if (name === "ruhm") setLive(again((root) => renderRuhm(root)));
   else if (name === "benachr") setLive(again((root) => renderNotifs(root)));
   window.scrollTo(0, 0);
+  // Seitenwechsel: Inhalte blenden einmal weich ein (nicht bei den automatischen Auffrischungen)
+  main.classList.remove("enter");
+  void main.offsetWidth;
+  main.classList.add("enter");
+  clearTimeout(enterT);
+  enterT = setTimeout(() => main.classList.remove("enter"), 900);
 }
 
 window.addEventListener("hashchange", route);
@@ -149,6 +157,7 @@ route();
 startStatus();
 startNotifPoll();
 mountNotrufButton();
+mountTour();
 checkEinsatz();
 
 if ("serviceWorker" in navigator) {

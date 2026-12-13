@@ -1,0 +1,35 @@
+/* Bewegung: Seitenwechsel, Menü, Knöpfe, Dialoge. Alles schaltet sich bei "weniger Bewegung" ab. */
+@media (prefers-reduced-motion: no-preference) {
+  main.enter > * { animation: rise .42s cubic-bezier(.2, .9, .3, 1) both; }
+  main.enter > *:nth-child(2) { animation-delay: .06s; }
+  main.enter > *:nth-child(3) { animation-delay: .12s; }
+  main.enter > *:nth-child(4) { animation-delay: .18s; }
+  main.enter > *:nth-child(n+5) { animation-delay: .24s; }
+  @keyframes rise { from { opacity: 0; transform: translateY(16px); } }
+
+  #nav a { position: relative; transition: color .15s ease, background-color .15s ease; }
+  #nav a::after { content: ""; position: absolute; left: .9rem; right: .9rem; bottom: .35rem; height: 3px; background: var(--coin); transform: scaleX(0); transform-origin: left; transition: transform .22s cubic-bezier(.3, 1.2, .4, 1); }
+  #nav a:hover::after, #nav a[aria-current="page"]::after { transform: scaleX(1); }
+
+  .btn { transition: transform .12s cubic-bezier(.2, 1.5, .4, 1), filter .12s ease, box-shadow .12s ease; }
+  .btn:hover { transform: translateY(-2px); }
+  .btn:active { transform: translateY(1px) scale(.98); }
+  .chip { transition: transform .12s cubic-bezier(.2, 1.5, .4, 1), background-color .15s ease; }
+  .panel { transition: box-shadow .2s ease; }
+  .slot { transition: transform .15s cubic-bezier(.2, 1.5, .4, 1), filter .15s ease; }
+  .slot:hover { transform: translateY(-3px); filter: brightness(1.08); }
+  .slot:active { transform: translateY(0) scale(.96); }
+  .shopcard, .admin-card { transition: transform .15s cubic-bezier(.2, 1.4, .4, 1), filter .12s ease; }
+  .shopcard:hover, .admin-card:hover { transform: translateY(-3px); }
+
+  dialog[open] { animation: dlgin .24s cubic-bezier(.2, 1.2, .4, 1); }
+  dialog[open]::backdrop { animation: fade .2s ease-out; }
+  @keyframes dlgin { from { opacity: 0; transform: translateY(14px) scale(.97); } }
+  @keyframes fade { from { opacity: 0; } }
+
+  input:focus, select:focus, textarea:focus { transition: box-shadow .15s ease; }
+  .loading { animation: breathe 1.2s ease-in-out infinite alternate; }
+  @keyframes breathe { from { opacity: .45; } }
+  .notruf-fab { transition: transform .12s cubic-bezier(.2, 1.5, .4, 1), filter .12s; }
+  .notruf-fab:hover { transform: scale(1.06); }
+}
