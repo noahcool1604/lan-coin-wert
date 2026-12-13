@@ -54,10 +54,14 @@ export async function renderBilder(root) {
   // Bei einer Animation: wie viele Einzelbilder passen in diese Größe, und wie schnell? (Spiel: 20 Ticks pro Sekunde)
   const animPlan = (c, r) => {
     if (!anim) return null;
-    const n = Math.max(1, Math.min(anim.frames.length, 40, Math.floor(300 / (c * r))));
+    // Alle Einzelbilder des GIFs werden übernommen (bis 60). Damit das Spiel wenig Speicher braucht,
+    // sinkt dafür die Auflösung pro Karte: 128, 64 oder 32 Pixel (Pixelbudget gesamt ca. 3 Mio.).
+    const n = Math.max(1, Math.min(anim.frames.length, 60));
     const pick = Array.from({ length: n }, (_, i) => Math.floor((i * anim.frames.length) / n));
     const ticks = Math.max(1, Math.min(40, Math.round(anim.total / n / 50)));
-    return { n, pick, ticks };
+    const tf = c * r * n;
+    const res = tf * 128 * 128 <= 3e6 ? 128 : tf * 64 * 64 <= 3e6 ? 64 : 32;
+    return { n, pick, ticks, res };
   };
   const paint = (cv, c, r, src = img) => {
     cv.width = c * TILE; cv.height = r * TILE;
@@ -77,7 +81,7 @@ export async function renderBilder(root) {
     if (plan) {
       cur %= plan.n;
       playT = setInterval(() => { if (!canvas.isConnected) { clearInterval(playT); return; } cur = (cur + 1) % plan.n; drawGrid(c, r, plan); }, plan.ticks * 50);
-      animInfo.textContent = `Animation: ${plan.n} von ${anim.frames.length} Einzelbildern, ${(20 / plan.ticks).toFixed(1).replace(".", ",")} Bilder pro Sekunde. Je größer das Bild, desto weniger Einzelbilder passen hinein (höchstens 40 pro Karte und 300 Karten-Bilder insgesamt).`;
+      animInfo.textContent = `Animation: ${plan.n} von ${anim.frames.length} Einzelbildern, ${(20 / plan.ticks).toFixed(1).replace(".", ",")} Bilder pro Sekunde, ${plan.res}×${plan.res} Pixel pro Karte${plan.res < 128 ? " (kleiner, damit das Spiel wenig Speicher braucht)" : ""}.`;
     } else animInfo.textContent = "";
     drawGrid(c, r, plan);
   };
@@ -95,11 +99,12 @@ export async function renderBilder(root) {
     const maxLen = 3e4 * plan.n + 18000;
     for (let y = 0; y < r; y++) for (let x = 0; x < c; x++) {
       const t = document.createElement("canvas");
-      t.width = TILE; t.height = TILE * plan.n;
+      const res = plan.res;
+      t.width = res; t.height = res * plan.n;
       const g = t.getContext("2d");
-      fulls.forEach((f, i) => g.drawImage(f, x * TILE, y * TILE, TILE, TILE, 0, i * TILE, TILE, TILE));
+      fulls.forEach((f, i) => g.drawImage(f, x * TILE, y * TILE, TILE, TILE, 0, i * res, res, res));
       let url = t.toDataURL("image/png");
-      for (const bits of [5, 4, 3, 2]) { if (url.length <= maxLen) break; poster(g, bits, TILE, TILE * plan.n); url = t.toDataURL("image/png"); }
+      for (const bits of [5, 4, 3, 2]) { if (url.length <= maxLen) break; poster(g, bits, plan.res, plan.res * plan.n); url = t.toDataURL("image/png"); }
       if (url.length > maxLen) throw new Error("Die Animation ist zu detailreich. Nimm ein einfacheres GIF, weniger Bilder oder eine kleinere Größe.");
       out.push(url);
     }
