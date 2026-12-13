@@ -53,6 +53,7 @@ async function show(i) {
   const s = STEPS[i];
   st.i = i;
   st.target = null;
+  st.sel = s.sel;
   st.card.classList.add("swap");
   if (s.route && (location.hash || "#/") !== s.route) location.hash = s.route;
   const el = await find(s.sel);
@@ -73,9 +74,18 @@ async function show(i) {
 
 function frame() {
   if (!st) return;
-  const { spot, card, target } = st;
+  const { spot, card } = st;
+  let target = st.target;
   const vw = window.innerWidth, vh = window.innerHeight;
   const cw = card.offsetWidth, ch = card.offsetHeight;
+  // Die Seite baut sich manchmal nach dem Finden neu auf: dann das Ziel erneut suchen.
+  if ((!target || !target.isConnected) && st.sel) {
+    const again = document.querySelector(st.sel);
+    if (again && again.getBoundingClientRect().width > 0) {
+      target = st.target = again;
+      again.scrollIntoView({ block: vw < 700 ? "start" : "center", behavior: "smooth" });
+    } else target = null;
+  }
   if (target && target.isConnected) {
     const r = target.getBoundingClientRect();
     const pad = 8;
@@ -94,6 +104,10 @@ function frame() {
     }
   } else {
     spot.classList.add("none");
+    spot.style.setProperty("top", vh / 2 + "px");
+    spot.style.setProperty("left", vw / 2 + "px");
+    spot.style.setProperty("width", "0px");
+    spot.style.setProperty("height", "0px");
     if (vw >= 700) { card.style.setProperty("top", Math.max(8, (vh - ch) / 2) + "px"); card.style.setProperty("left", Math.max(8, (vw - cw) / 2) + "px"); }
   }
   st.raf = requestAnimationFrame(frame);
