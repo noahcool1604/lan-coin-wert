@@ -22,6 +22,7 @@ const nav = document.getElementById("nav");
 const footAdmin = document.getElementById("foot-admin");
 let cleanup = null;
 let enterT = 0;
+let firstPaint = true;
 
 // Unterreiter der Seite "Preise"
 const TABS = [
@@ -149,7 +150,8 @@ async function route() {
   // Seitenwechsel: Inhalte blenden einmal weich ein (nicht bei den automatischen Auffrischungen)
   main.classList.remove("enter", "settled");
   void main.offsetWidth;
-  main.classList.add("enter");
+  // Beim ersten Öffnen kein Einblenden: sonst wirkt der Start wie ein Zucken.
+  if (firstPaint) firstPaint = false; else main.classList.add("enter");
   clearTimeout(enterT);
   // Danach "settled": Einblend-Animationen laufen bei den automatischen Auffrischungen nicht noch einmal ab.
   enterT = setTimeout(() => { main.classList.remove("enter"); main.classList.add("settled"); }, 1100);

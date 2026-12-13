@@ -39,3 +39,5 @@ main.settled .svc-list li, main.settled .stats .stat, main.settled .big-value im
 
 .subhint { margin: 8px 2px 14px; font-size: 15px; color: #c3cbea; }
 .tour-fab { display: none !important; }
+/* Statusleiste hat von Anfang an ihren Platz, damit beim Laden nichts nach unten springt */
+.mcbar, .mcbar:empty { display: flex; min-height: 31.9px; box-sizing: border-box; }
