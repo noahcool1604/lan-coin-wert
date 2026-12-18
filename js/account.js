@@ -292,10 +292,26 @@ export async function renderAccount(root, { onAuthChange }) {
         h("section", { class: "panel" }, h("h2", { text: "LAN-Coins senden" }), form),
         h("section", { class: "panel" }, h("h2", { text: "Verlauf" }), history)
       ),
+      funkPanel(),
       u.hasPassword ? pwPanel : null
     );
   }
 
   await load();
   return cleanup;
+}
+
+// Funkgerät online kaufen: Der Server legt es ins Inventar (Spieler muss online sein).
+function funkPanel() {
+  const b = h("button", { class: "btn btn-primary", type: "button", text: "Funkgerät kaufen (40 LC)" });
+  b.addEventListener("click", async () => {
+    b.disabled = true;
+    try {
+      await api.call("POST", "/api/funk", {});
+      toast("Bestellt! Wenn du online bist, liegt das Funkgerät gleich in deinem Inventar. Das Ergebnis kommt als Benachrichtigung.");
+    } catch (e) { toast(e.message, "bad"); }
+    setTimeout(() => { b.disabled = false; }, 5000);
+  });
+  return h("section", { class: "panel" }, h("h2", { text: "Funkgerät" }),
+    h("p", { text: "Mit dem Funkgerät sprichst du über Kanäle mit anderen. Einsatzkräfte bekommen es gratis, alle anderen zahlen 40 LC. Du musst dafür online im Spiel sein." }), b);
 }
