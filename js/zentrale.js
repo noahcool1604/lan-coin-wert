@@ -70,16 +70,16 @@ const STATUS = { pending: "wartet", done: "ausgeführt", failed: "fehlgeschlagen
 export async function renderZentrale(root, opts = {}) {
   clear(root);
   if (!session.get()) {
-    root.append(h("section", { class: "panel" }, h("h1", { text: "Admin-Zentrale" }), h("p", { text: "Bitte melde dich zuerst an." }), h("a", { class: "btn btn-primary", href: "#/konto", text: "Zur Anmeldung" })));
+    root.append(h("section", { class: "panel" }, h("h1", { text: "Moderation" }), h("p", { text: "Bitte melde dich zuerst an." }), h("a", { class: "btn btn-primary", href: "#/konto", text: "Zur Anmeldung" })));
     return () => {};
   }
   let me;
   try { me = await call("GET", "/api/me"); } catch (e) {
-    root.append(h("section", { class: "panel" }, h("h1", { text: "Admin-Zentrale" }), h("p", { class: "error-text", role: "alert", text: e.message })));
+    root.append(h("section", { class: "panel" }, h("h1", { text: "Moderation" }), h("p", { class: "error-text", role: "alert", text: e.message })));
     return () => {};
   }
   if (!me.user.admin) {
-    root.append(h("section", { class: "panel" }, h("h1", { text: "Admin-Zentrale" }), h("p", { text: "Dafür fehlt dir die Berechtigung. Die Zentrale ist nur für Operatoren (OP) des Servers." })));
+    root.append(h("section", { class: "panel" }, h("h1", { text: "Moderation" }), h("p", { text: "Dafür fehlt dir die Berechtigung. Die Zentrale ist nur für Operatoren (OP) des Servers." })));
     return () => {};
   }
 
@@ -376,7 +376,7 @@ export async function renderZentrale(root, opts = {}) {
     if (!dead && key !== lastKey && !typing) { lastKey = key; draw(); }
   }
 
-  root.append(h("section", { class: "panel" }, ...(opts.embedded ? [] : [h("h1", { text: "Admin-Zentrale" }), h("p", { class: "lead", text: "Spieler verwalten, bannen, teleportieren, Konten und Scoreboards ändern, Block-Inspektor vergeben. Aktionen laufen über den Spielserver." })]), ...(opts.sidebar ? [] : [tabs]), status, names), h("section", { class: "panel" }, body));
+  root.append(h("section", { class: "panel" }, ...(opts.embedded ? [] : [h("h1", { text: "Moderation" }), h("p", { class: "lead", text: "Spieler verwalten, bannen, teleportieren, Konten und Scoreboards ändern, Block-Inspektor vergeben. Aktionen laufen über den Spielserver." })]), ...(opts.sidebar ? [] : [tabs]), status, names), h("section", { class: "panel" }, body));
   draw();
   await load();
   const timer = setInterval(() => { if (!document.querySelector("dialog[open]")) load(); }, 6000);

@@ -78,7 +78,7 @@ function drawNav(route) {
   if (cartCount() > 0) nav.append(h("a", { href: "#/warenkorb", text: `Warenkorb (${cartCount()})`, "aria-current": route === "warenkorb" ? "page" : undefined }));
   if (u) { const a = h("a", { href: "#/benachrichtigungen", text: "Benachrichtigungen", "aria-current": route === "benachr" ? "page" : undefined }); nav.append(a); setBadge(badgeCount()); }
   clear(footAdmin);
-  if (u && u.admin) footAdmin.append(h("a", { href: "#/admin", text: "Admin" }));
+  if (u && u.admin) footAdmin.append(h("a", { href: "#/admin", text: "Moderation" }));
 }
 
 function tabBar(route) {

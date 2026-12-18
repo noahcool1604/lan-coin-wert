@@ -1,4 +1,4 @@
-// Eine Admin-Seite im Vollbild-Layout: Menü links (nach Aufgaben gruppiert), Inhalt rechts.
+// Die Moderation (früher Admin-Bereich) im Vollbild-Layout: Menü links (nach Aufgaben gruppiert), Inhalt rechts.
 import { h, clear } from "./ui.js";
 import { api } from "./api.js";
 import { renderZentrale } from "./zentrale.js";
@@ -7,6 +7,7 @@ import { renderAdminShops, renderAdminDevices } from "./shops.js";
 import { renderAdminAudit } from "./auditlog.js";
 import { renderAdminPleite } from "./pleite.js";
 import { renderAdminBilder } from "./adminbilder.js";
+import { renderMeldungen, renderTeam } from "./moderation.js";
 
 const GROUPS = [
   ["", [["start", "Start", "Überblick und Abkürzungen."]]],
@@ -27,17 +28,30 @@ const GROUPS = [
     ["bilder", "Bildanträge", "Bilder von Spielern prüfen und freigeben."],
     ["pleite", "Tag Pleite", "Das Tag Pleite einem Spieler geben oder wieder entfernen."],
   ]],
-  ["Kontrolle", [["protokoll", "Protokoll", "Wer hat wann was geändert? Mit Suche."]]],
+  ["Kontrolle", [
+    ["meldungen", "Preisfehler", "Von Spielern gemeldete falsche Preise."],
+    ["protokoll", "Protokoll", "Wer hat wann was geändert? Mit Suche."],
+    ["team", "Team & Rechte", "Moderatoren hinzufügen und ihre Rechte verwalten."],
+  ]],
 ];
-const SECTIONS = GROUPS.flatMap(([, l]) => l);
+// Welche Rechte ein Bereich braucht (das Backend prüft es zusätzlich).
+const NEED = { spieler: "spieler", bann: "bannen", inventare: "spieler", orte: "welt", aktionen: "aktionen", scoreboards: "aktionen", laeden: "laeden", preise: "preise", geraete: "laeden", bilder: "bilder", pleite: "laeden", protokoll: "protokoll", meldungen: "meldungen", team: "owner" };
+let SECTIONS = GROUPS.flatMap(([, l]) => l);
+let groups = GROUPS;
 
 export async function renderAdminHub(root) {
   clear(root);
+  let me = null;
+  try { me = (await api.me()).user; } catch { /* unten Fehlermeldung */ }
+  if (!me || !me.admin) { root.append(h("section", { class: "panel" }, h("h1", { text: "Moderation" }), h("p", { text: "Dafür fehlt dir die Berechtigung." }))); return; }
+  const allowed = (k) => k === "start" || me.owner || (NEED[k] && NEED[k] !== "owner" && (me.perms || []).includes(NEED[k]));
+  groups = GROUPS.map(([g, l]) => [g, l.filter(([k]) => allowed(k))]).filter(([, l]) => l.length);
+  SECTIONS = groups.flatMap(([, l]) => l);
   const fromHash = location.hash.replace(/^#\/admin\/?/, "");
   let sec = SECTIONS.some(([k]) => k === fromHash) ? fromHash : "start";
   let stop = null;
   let token = 0;
-  const nav = h("nav", { class: "sidenav", "aria-label": "Admin-Bereiche" });
+  const nav = h("nav", { class: "sidenav", "aria-label": "Moderations-Bereiche" });
   const body = h("div", { class: "adminbody" });
   const fs = h("button", { class: "btn btn-small", type: "button", text: "Vollbild", onclick: () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); } });
   document.addEventListener("fullscreenchange", () => { fs.textContent = document.fullscreenElement ? "Vollbild beenden" : "Vollbild"; });
@@ -46,12 +60,12 @@ export async function renderAdminHub(root) {
 
   async function start(holder) {
     const cards = h("div", { class: "admin-cards" });
-    for (const [, list] of GROUPS) for (const [k, t, d] of list) {
+    for (const [, list] of groups) for (const [k, t, d] of list) {
       if (k === "start") continue;
       cards.append(h("button", { class: "admin-card", type: "button", onclick: () => go(k) }, h("strong", { text: t }), h("span", { class: "hint", text: d })));
     }
     const facts = h("p", { class: "hint", text: "" });
-    holder.append(h("section", { class: "panel" }, h("h1", { text: "Admin" }), h("p", { class: "lead", text: "Wähle links einen Bereich oder springe direkt hierher." }), facts), cards);
+    holder.append(h("section", { class: "panel" }, h("h1", { text: "Moderation" }), h("p", { class: "lead", text: "Wähle links einen Bereich oder springe direkt hierher." }), facts), cards);
     try {
       const d = await api.call("GET", "/api/admin/shops");
       const shops = Array.isArray(d.shops) ? d.shops.length : null;
@@ -64,7 +78,7 @@ export async function renderAdminHub(root) {
     const my = ++token;
     if (stop) { stop(); stop = null; }
     clear(nav);
-    for (const [g, list] of GROUPS) {
+    for (const [g, list] of groups) {
       if (g) nav.append(h("p", { class: "sidehead", text: g }));
       for (const [k, t] of list) nav.append(h("button", { class: "chip side", type: "button", "aria-pressed": String(sec === k), "aria-current": sec === k ? "page" : undefined, text: t, onclick: () => go(k) }));
     }
@@ -74,6 +88,8 @@ export async function renderAdminHub(root) {
     body.append(holder);
     const c = sec === "start" ? await start(holder)
       : ["laeden", "geraete", "protokoll", "pleite", "bilder"].includes(sec) ? await ({ laeden: renderAdminShops, geraete: renderAdminDevices, protokoll: renderAdminAudit, pleite: renderAdminPleite, bilder: renderAdminBilder }[sec])(holder).catch((e) => { holder.append(h("p", { class: "error-text", role: "alert", text: e.message })); })
+      : sec === "meldungen" ? await renderMeldungen(holder)
+      : sec === "team" ? await renderTeam(holder)
       : sec === "preise" ? await renderAdmin(holder, { embedded: true })
       : await renderZentrale(holder, { embedded: true, sidebar: true, tab: sec });
     if (my !== token) { if (typeof c === "function") c(); return; }

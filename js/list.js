@@ -1,4 +1,5 @@
 import { api } from "./api.js";
+import { reportPriceDialog } from "./moderation.js";
 import { h, clear, fmt, fmtDate, openDialog, iconId, toneOf, firstLetter, stackText, showTip, hideTip } from "./ui.js";
 import { spriteFor } from "./fx.js";
 import { packOf } from "./pack.js";
@@ -99,7 +100,7 @@ function openDetail(it) {
       mcId(it)
         ? h("p", { class: "hint", text: "Die Item-ID ist aus dem Icon abgeleitet. Bei seltenen Items kann sie abweichen." })
         : CUSTOM.has(it.name) ? h("p", { class: "hint", text: "Sonderitem: Das Icon ist nur ein Platzhalter, eine einfache Minecraft-ID gibt es dafür nicht." }) : null,
-      h("div", { class: "row row-end" }, h("button", { class: "btn btn-primary", type: "button", text: "Schließen", onclick: close }))
+      h("div", { class: "row row-end" }, h("button", { class: "btn", type: "button", text: "Preisfehler melden", onclick: () => { close(); reportPriceDialog(it); } }), h("button", { class: "btn btn-primary", type: "button", text: "Schließen", onclick: close }))
     )
   );
 }
