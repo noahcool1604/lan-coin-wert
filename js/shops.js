@@ -60,6 +60,61 @@ const dot = (color) => {
 const MODE = { delivery: "Lieferung", pickup: "Abholung" };
 const STATUS = { waiting: "Zahlung läuft", paid: "Offen", done: "Erledigt", refunded: "Erstattet", failed: "Zahlung fehlgeschlagen" };
 
+// ---------------------------------------------------------------- Menüs
+export const menusOfShop = (shopId) => ((data && data.menus) || []).filter((m) => m.shop === shopId);
+export const menuById = (id) => ((data && data.menus) || []).find((m) => m.id === id);
+function partsText(m, byId) { return m.parts.map((p) => `${p.qty}× ${byId.get(p.item)?.name || p.item}`).join(", "); }
+function menuList(s, byId) {
+  const ms = menusOfShop(s.id).filter((m) => m.price || m.store);
+  if (!ms.length) return null;
+  return h("div", {}, h("h3", { text: "Menüs" }), h("ul", { class: "zlist" }, ms.map((m) => h("li", {},
+    h("div", {}, h("strong", { text: "🍽 " + m.name }), h("div", { class: "hint", text: `${partsText(m, byId)}${m.price ? ` · online ${fmt(m.price)} LC` : ""}${m.store && m.store !== m.price ? ` · im Laden ${fmt(m.store)} LC` : ""} · ${m.avail > 0 ? `${fmt(m.avail)} verfügbar` : "gerade nicht verfügbar"}` })),
+    s.online && m.price && m.avail > 0 ? h("button", { class: "btn btn-small btn-primary", type: "button", text: "In den Warenkorb", onclick: () => { if (!session.get()) { toast("Melde dich an, um online zu kaufen.", "bad"); location.hash = "#/konto"; return; } cartAdd(s.id, "menu:" + m.id, 1); toast(`Menü ${m.name} liegt im Warenkorb.`); } }) : null))));
+}
+function menuDialog(s, byId, m, act, url) {
+  const inStock = s.stock.map((r) => byId.get(r.item)).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name, "de"));
+  if (inStock.length < 1) { toast("Trage zuerst Items in den Bestand ein.", "bad"); return; }
+  openDialog((close) => {
+    const name = h("input", { type: "text", maxlength: "40", value: m ? m.name : "", placeholder: "z. B. Burger-Menü", "aria-label": "Name des Menüs" });
+    const price = h("input", { type: "number", min: "1", step: "1", value: m && m.price ? m.price : "", placeholder: "kein Onlinekauf", class: "numin wide", "aria-label": "Online-Preis" });
+    const sp = h("input", { type: "number", min: "1", step: "1", value: m && m.store ? m.store : "", placeholder: "wie online", class: "numin wide", "aria-label": "Ladenpreis" });
+    const rows = h("ul", { class: "zlist" });
+    const addRow = (item, qty) => {
+      const sel = h("select", { "aria-label": "Teil" }, inStock.map((i) => h("option", { value: i.id, text: i.name, selected: i.id === item })));
+      const q = h("input", { type: "number", min: "1", max: "64", step: "1", value: String(qty || 1), class: "numin", "aria-label": "Menge" });
+      const li = h("li", {}, sel, h("label", {}, "Menge ", q), h("button", { class: "btn btn-small", type: "button", text: "Entfernen", onclick: () => li.remove() }));
+      li._get = () => ({ item: sel.value, qty: Math.floor(Number(q.value)) });
+      rows.append(li);
+    };
+    (m ? m.parts : [{ item: inStock[0].id, qty: 1 }, { item: (inStock[1] || inStock[0]).id, qty: 1 }]).forEach((p) => addRow(p.item, p.qty));
+    const sum = h("p", { class: "hint" });
+    const calc = () => { let t = 0, ok = true; for (const li of rows.children) { const g = li._get(), st = s.stock.find((r) => r.item === g.item), pr = st && (st.store || st.price); if (pr) t += pr * (g.qty || 0); else ok = false; } sum.textContent = ok ? `Einzeln gekauft kostet das ${fmt(t)} LC im Laden. Das Menü sollte günstiger sein, sonst erkennt die Kasse es nicht.` : "Mindestens ein Teil hat keinen Einzelpreis. Es wird dann nur im Menü verkauft, und die Kasse erkennt das Menü immer."; };
+    rows.addEventListener("change", calc);
+    const err = h("p", { class: "error-text", role: "alert" });
+    const save = h("button", { class: "btn btn-primary", type: "button", text: "Speichern" });
+    save.addEventListener("click", async () => {
+      err.textContent = "";
+      const parts = [...rows.children].map((li) => li._get());
+      save.disabled = true;
+      try {
+        await call("POST", url("menu"), { menu: m ? m.id : undefined, name: name.value.trim(), price: price.value === "" ? null : Number(price.value), storePrice: sp.value === "" ? null : Number(sp.value), parts });
+        close(); toast("Menü gespeichert."); await act(async () => {});
+      } catch (e) { err.textContent = e.message; save.disabled = false; }
+    });
+    setTimeout(calc, 0);
+    return h("div", { class: "panel", role: "document" },
+      h("h2", { text: m ? `Menü bearbeiten` : "Neues Menü" }),
+      h("div", { class: "field" }, h("label", { text: "Name" }), name),
+      h("h3", { text: "Teile" }), rows,
+      h("button", { class: "btn btn-small", type: "button", text: "+ Teil hinzufügen", onclick: () => { addRow(inStock[0].id, 1); calc(); } }),
+      sum,
+      h("div", { class: "stockedit" }, h("label", {}, "Online-Preis (LC) ", price), h("label", {}, "Ladenpreis (LC) ", sp)),
+      h("p", { class: "hint", text: "Die Ladenkasse erkennt das Menü automatisch, wenn alle Teile gescannt werden oder in der Scan-Kiste liegen. Online kaufen Kunden das Menü direkt; das Lager jedes Teils sinkt dabei." }),
+      err,
+      h("div", { class: "row row-end" }, h("button", { class: "btn", type: "button", text: "Abbrechen", onclick: close }), save));
+  });
+}
+
 // ---------------------------------------------------------------- Kaufen
 export function buyDialog(shop, it, entry) {
   if (!session.get()) {
@@ -153,6 +208,7 @@ function stockDialog(s, byId) {
     rows.length ? h("ul", { class: "zlist" }, rows.map((r) => h("li", {},
       h("div", { class: "itemrow" }, h("div", { class: "slot mini-slot", "aria-hidden": "true" }, texNode(r.it, "ico")), h("div", {}, h("strong", { text: r.it.name }), h("div", { class: "hint", text: `${fmt(r.qty)} auf Lager${r.price ? ` · ${fmt(r.price)} LC` : ""}` }))),
       s.online && r.price ? h("button", { class: "btn btn-small btn-primary", type: "button", text: "Kaufen", onclick: () => buyDialog(s, r.it, r) }) : null))) : h("p", { class: "empty", text: "Dieser Laden hat gerade nichts auf Lager." }),
+    menuList(s, byId),
     h("div", { class: "row row-end" }, h("button", { class: "btn", type: "button", text: "Schließen", onclick: close }))));
 }
 
@@ -180,9 +236,9 @@ async function directoryView(body) {
   const byId = new Map(items.items.map((i) => [i.id, i]));
   if (!d.shops.length) { body.append(h("section", { class: "panel" }, h("p", { class: "empty", text: "Es gibt noch keine Läden. Admins können Läden anlegen." }))); return; }
   body.append(h("section", { class: "panel" }, h("ul", { class: "zlist shoplist" }, d.shops.map((s) => {
-    const n = d.stock.filter((r) => r.shop === s.id).length;
+    const n = d.stock.filter((r) => r.shop === s.id).length, nm = (d.menus || []).filter((m) => m.shop === s.id).length;
     return h("li", {}, h("button", { class: "shopcard", type: "button", onclick: () => stockDialog(s, byId) },
-      dot(s.color), h("span", { class: "shopname", text: s.name }), h("span", { class: "hint", text: `Besitzer ${s.owner} · ${n} ${n === 1 ? "Item" : "Items"} auf Lager` }), h("span", { class: "tags" }, shopTags(s))));
+      dot(s.color), h("span", { class: "shopname", text: s.name }), h("span", { class: "hint", text: `Besitzer ${s.owner} · ${n} ${n === 1 ? "Item" : "Items"} auf Lager${nm ? ` · ${nm} ${nm === 1 ? "Menü" : "Menüs"}` : ""}` }), h("span", { class: "tags" }, shopTags(s))));
   }))));
 }
 
@@ -271,7 +327,14 @@ function shopPanel(s, cfg, items, byId, paint) {
           h("button", { class: "btn btn-small btn-primary", type: "button", text: o.mode === "delivery" ? "Geliefert" : "Abgeholt", onclick: () => act(() => call("POST", `/api/shop/${s.id}/order/${o.id}`, { action: "done" }), "Als erledigt markiert.") }),
           h("button", { class: "btn btn-small btn-danger", type: "button", text: "Stornieren", onclick: async () => { if (await confirmDialog({ title: "Bestellung stornieren?", message: `${fmt(o.total)} LC gehen vom Ladenkonto zurück an ${o.buyer_name}.`, confirmText: "Stornieren und erstatten", danger: true })) act(() => call("POST", `/api/shop/${s.id}/order/${o.id}`, { action: "refund" }), "Erstattung läuft."); } })] : null)))) : h("p", { class: "empty", text: "Noch keine Online-Bestellungen." }));
 
-  return h("section", { class: "panel shoppanel" }, head, ...own, h("h3", { text: "Bestand" }), stock.children.length ? stock : h("p", { class: "empty", text: "Noch nichts im Bestand." }), search, results, orders);
+  const menus = h("div", {}, h("h3", { text: "Menüs" }),
+    (s.menus || []).length ? h("ul", { class: "zlist" }, s.menus.map((m) => h("li", {},
+      h("div", {}, h("strong", { text: m.name }), h("div", { class: "hint", text: `${partsText(m, byId)} · ${m.price ? `online ${fmt(m.price)} LC` : "nicht online"}${m.store ? ` · im Laden ${fmt(m.store)} LC` : ""} · ${fmt(m.avail)} möglich` })),
+      h("div", { class: "row" },
+        h("button", { class: "btn btn-small", type: "button", text: "Bearbeiten", onclick: () => menuDialog(s, byId, m, act, url) }),
+        h("button", { class: "btn btn-small btn-danger", type: "button", text: "Löschen", onclick: async () => { if (await confirmDialog({ title: "Menü löschen?", message: `„${m.name}“ löschen? Der Bestand bleibt.`, confirmText: "Löschen", danger: true })) act(() => call("POST", url("menu"), { menu: m.id, remove: true }), "Menü gelöscht."); } }))))) : h("p", { class: "empty", text: "Noch keine Menüs. Ein Menü bündelt mehrere Items zu einem Preis." }),
+    h("button", { class: "btn btn-small btn-primary", type: "button", text: "+ Neues Menü", onclick: () => menuDialog(s, byId, null, act, url) }));
+  return h("section", { class: "panel shoppanel" }, head, ...own, h("h3", { text: "Bestand" }), stock.children.length ? stock : h("p", { class: "empty", text: "Noch nichts im Bestand." }), search, results, menus, orders);
 }
 
 function wagesDialog(s, act, url) {

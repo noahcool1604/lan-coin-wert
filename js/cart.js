@@ -1,7 +1,7 @@
 // Warenkorb: liegt im Browser (localStorage). Gekauft wird pro Laden in einer Zahlung.
 import { api, session } from "./api.js";
 import { h, clear, fmt, toast } from "./ui.js";
-import { loadShops, stockFor } from "./shops.js";
+import { loadShops, stockFor, menuById } from "./shops.js";
 
 const KEY = "lc-cart-v1";
 const read = () => {
@@ -61,6 +61,20 @@ export async function renderCart(root) {
     let total = 0;
     let ok = true;
     const rows = Object.entries(lines).map(([itemId, qty]) => {
+      if (itemId.startsWith("menu:")) {
+        const m = menuById(itemId.slice(5));
+        if (!m || m.shop !== shop.id || !m.price) { ok = false; return h("li", {}, h("strong", { text: m ? "Menü " + m.name : "Menü" }), h("span", { class: "tag bad", text: "nicht mehr online kaufbar" }), h("button", { class: "btn btn-small", type: "button", text: "Entfernen", onclick: () => { cartSet(shop.id, itemId, 0); draw(); } })); }
+        if (qty > m.avail) ok = false;
+        total += m.price * qty;
+        const q = h("input", { type: "number", min: "1", max: String(Math.max(1, m.avail)), step: "1", value: String(qty), class: "numin", "aria-label": `Menge Menü ${m.name}` });
+        q.addEventListener("change", () => { cartSet(shop.id, itemId, Number(q.value)); draw(); });
+        const parts = m.parts.map((p) => `${p.qty}× ${byId.get(p.item)?.name || p.item}`).join(", ");
+        return h("li", {},
+          h("div", {}, h("strong", { text: "🍽 Menü " + m.name }), h("div", { class: "hint", text: `${parts} · ${fmt(m.price)} LC pro Menü · ${fmt(m.avail)} verfügbar${qty > m.avail ? " – so viele gibt es nicht mehr" : ""}` })),
+          h("label", {}, "Menge ", q),
+          h("div", { class: "amount", text: `${fmt(m.price * qty)} LC` }),
+          h("button", { class: "btn btn-small", type: "button", text: "Entfernen", onclick: () => { cartSet(shop.id, itemId, 0); draw(); } }));
+      }
       const it = byId.get(itemId);
       const entry = stockFor(itemId).find((e) => e.s.id === shop.id);
       const name = it ? it.name : itemId;
@@ -88,7 +102,7 @@ export async function renderCart(root) {
       if (mode === "delivery" && !address) { err.textContent = "Bitte gib eine Lieferadresse an, zum Beispiel Koordinaten oder dein Haus."; return; }
       go.disabled = true;
       try {
-        await api.call("POST", `/api/shop/${shop.id}/buymulti`, { items: Object.entries(lines).map(([item, qty]) => ({ item, qty })), mode, address });
+        await api.call("POST", `/api/shop/${shop.id}/buymulti`, { items: Object.entries(lines).map(([item, qty]) => (item.startsWith("menu:") ? { menu: item.slice(5), qty } : { item, qty })), mode, address });
         cartDrop(shop.id);
         toast(`Gekauft bei ${shop.name}. Der Laden meldet sich bei dir.`);
         await loadShops(true).catch(() => {});
