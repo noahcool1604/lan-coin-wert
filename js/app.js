@@ -16,6 +16,7 @@ import { mountNotrufButton } from "./notruf.js";
 import { renderEinsatz, einsatzMember } from "./einsatz.js";
 import { renderBilder } from "./bilder.js";
 import { renderBeitreten } from "./beitreten.js";
+import { renderTutorials } from "./tutorials.js";
 import { renderDienste, renderWirtschaft, renderRechner, renderListe, featureOverview } from "./pages.js";
 
 const main = document.getElementById("main");
@@ -37,13 +38,14 @@ const TABS = [
   ["karte", "#/karte", "Karte", "Karte – LAN-Coin Wert"],
   ["einsatz", "#/einsatz", "Einsatz", "Einsatz – LAN-Coin Wert"],
   ["ruhm", "#/ruhmeshalle", "Ruhmeshalle", "Ruhmeshalle – LAN-Coin Wert"],
+  ["tutorials", "#/tutorials", "Tutorials", "Video-Tutorials – LAN-Coin Wert"],
 ];
 // Hauptmenü: jede Gruppe ist ein eigener Menüpunkt, ihre Unterseiten stehen darunter.
 const GROUPS = [
   ["Preise", ["list", "rechner"]],
   ["Läden", ["laeden", "bilder"]],
   ["Welt", ["karte", "ruhm"]],
-  ["Server", ["beitreten", "dienste", "wirtschaft"]],
+  ["Server", ["beitreten", "tutorials", "dienste", "wirtschaft"]],
 ];
 // Kurze Erklärung zu jeder Seite: steht unter den Reitern, damit man weiß, wo was ist.
 const HINTS = {
@@ -54,6 +56,7 @@ const HINTS = {
   karte: "Läden und wichtige Orte der Welt auf der Karte.",
   ruhm: "Ranglisten der Spieler.",
   beitreten: "So kommst du auf den Server.",
+  tutorials: "Videos, die zeigen, wie Dinge auf dem Server gehen.",
   dienste: "Hotels und Gericht mit ihren Preisen.",
   wirtschaft: "Richtwerte, damit die Wirtschaft fair bleibt.",
 };
@@ -117,6 +120,7 @@ async function route() {
   document.title = titles[name] || (name === "liste" ? "Geteilte Liste – LAN-Coin Wert" : name === "konto" ? "Konto – LAN-Coin Wert" : name === "benachr" ? "Benachrichtigungen – LAN-Coin Wert" : name === "warenkorb" ? "Warenkorb – LAN-Coin Wert" : "Admin – LAN-Coin Wert");
   if (name === "list") await renderList(main);
   else if (name === "beitreten") renderBeitreten(main);
+  else if (name === "tutorials") await renderTutorials(main);
   else if (name === "dienste") renderDienste(main);
   else if (name === "wirtschaft") renderWirtschaft(main);
   else if (name === "rechner") await renderRechner(main);
