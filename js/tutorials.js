@@ -16,13 +16,14 @@ function player(url, title) {
 async function load() { return (await api.call("GET", "/api/tutorials")).tutorials; }
 
 export async function renderTutorials(root) {
+  clear(root);
   const list = h("div");
   root.append(h("section", { class: "panel" }, h("h1", { text: "Video-Tutorials" }), h("p", { class: "lead", text: "Kurze Videos, wie Dinge auf dem Server funktionieren." })), list);
   try {
     const t = await load();
     if (!t.length) { list.append(h("p", { class: "muted", text: "Noch keine Tutorials." })); return; }
     for (const v of t) list.append(h("section", { class: "panel" }, h("h2", { text: v.title }), v.descr ? h("p", { text: v.descr }) : null, player(v.url, v.title)));
-  } catch (e) { list.append(h("p", { class: "error-text", text: e.message })); }
+  } catch (e) { list.append(h("p", { class: "error-text", text: e.status === 404 ? "Die Tutorials sind gleich da (der Server wird gerade aktualisiert)." : e.message })); }
 }
 
 function editDialog(v, done) {
@@ -46,6 +47,7 @@ function editDialog(v, done) {
 }
 
 export async function renderAdminTutorials(root) {
+  clear(root);
   const list = h("div");
   const draw = async () => {
     clear(list);
