@@ -17,7 +17,7 @@ function player(url, title) {
   // Nextcloud-Freigabe (…/s/TOKEN) -> direkte Datei; sonst jeder andere Link als Videodatei versuchen
   let src = url;
   if (/\/s\/[A-Za-z0-9]+\/?$/.test(url)) src = url.replace(/\/?$/, "/download");
-  const v = h("video", { class: "tut-video", src, controls: "", preload: "metadata", playsinline: "" });
+  const v = h("video", { class: "tut-video", src, controls: "", preload: "auto", playsinline: "" });
   const box = h("div", {}, v);
   v.addEventListener("error", () => box.replaceChildren(h("a", { class: "btn", href: url, target: "_blank", rel: "noopener", text: "Video öffnen" })));
   return box;
