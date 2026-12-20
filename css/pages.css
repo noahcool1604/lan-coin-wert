@@ -74,3 +74,9 @@
 .tut-frame { position: relative; width: 100%; aspect-ratio: 16 / 9; }
 .tut-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; border-radius: 12px; }
 .tut-video { display: block; width: 100%; max-height: 70vh; border-radius: 12px; background: #000; }
+.tut-poster { position: absolute; inset: 0; padding: 0; border: 0; cursor: pointer; background: #000; border-radius: 12px; overflow: hidden; }
+.tut-poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tut-play { position: absolute; left: 50%; top: 50%; width: 76px; height: 76px; margin: -38px 0 0 -38px; border-radius: 50%; background: #f5b638; box-shadow: 0 6px 20px #0008; }
+.tut-play::after { content: ""; position: absolute; left: 30px; top: 22px; border-style: solid; border-width: 16px 0 16px 26px; border-color: transparent transparent transparent #1b2338; }
+.tut-poster:hover .tut-play, .tut-poster:focus-visible .tut-play { transform: scale(1.08); }
+.tut-thumb-prev { display: block; max-width: 240px; margin: 8px 0; border-radius: 8px; }
