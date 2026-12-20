@@ -9,9 +9,18 @@ function ytEmbed(url) {
 }
 function player(url, title) {
   const yt = ytEmbed(url);
-  if (yt) return h("iframe", { src: yt, title, loading: "lazy", allow: "encrypted-media; picture-in-picture; fullscreen", allowfullscreen: "", style: "width:100%;aspect-ratio:16/9;border:0;border-radius:12px" });
-  if (/\.(mp4|webm|ogg|mov)(\?|$)/i.test(url)) return h("video", { src: url, controls: "", preload: "metadata", style: "width:100%;border-radius:12px" });
-  return h("a", { class: "btn", href: url, target: "_blank", rel: "noopener", text: "Video öffnen" });
+  if (yt) return h("div", { class: "tut-frame" }, h("iframe", { src: yt, title, loading: "lazy", allow: "encrypted-media; picture-in-picture; fullscreen", allowfullscreen: "" }));
+  const vm = /vimeo\.com\/(\d+)/.exec(url);
+  if (vm) return h("div", { class: "tut-frame" }, h("iframe", { src: `https://player.vimeo.com/video/${vm[1]}`, title, loading: "lazy", allow: "fullscreen; picture-in-picture", allowfullscreen: "" }));
+  const gd = /drive\.google\.com\/file\/d\/([\w-]+)/.exec(url);
+  if (gd) return h("div", { class: "tut-frame" }, h("iframe", { src: `https://drive.google.com/file/d/${gd[1]}/preview`, title, loading: "lazy", allow: "fullscreen", allowfullscreen: "" }));
+  // Nextcloud-Freigabe (…/s/TOKEN) -> direkte Datei; sonst jeder andere Link als Videodatei versuchen
+  let src = url;
+  if (/\/s\/[A-Za-z0-9]+\/?$/.test(url)) src = url.replace(/\/?$/, "/download");
+  const v = h("video", { class: "tut-video", src, controls: "", preload: "metadata", playsinline: "" });
+  const box = h("div", {}, v);
+  v.addEventListener("error", () => box.replaceChildren(h("a", { class: "btn", href: url, target: "_blank", rel: "noopener", text: "Video öffnen" })));
+  return box;
 }
 async function load() { return (await api.call("GET", "/api/tutorials")).tutorials; }
 

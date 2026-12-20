@@ -69,3 +69,8 @@
 .anim-tile { width: 100%; aspect-ratio: 1; background-image: var(--src); background-repeat: no-repeat; background-size: 100% calc(100% * var(--n)); background-position: 0 0; image-rendering: pixelated; animation: lc-strip calc(var(--n) * 200ms) steps(var(--n)) infinite; }
 @keyframes lc-strip { to { background-position-y: calc(var(--n) * 100% / (var(--n) - 1)); } }
 @media (prefers-reduced-motion: reduce) { .anim-tile { animation: none; } }
+
+/* Video-Tutorials */
+.tut-frame { position: relative; width: 100%; aspect-ratio: 16 / 9; }
+.tut-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; border-radius: 12px; }
+.tut-video { display: block; width: 100%; max-height: 70vh; border-radius: 12px; background: #000; }
