@@ -8,6 +8,7 @@ async function load(force) {
   cache = (await api.call("GET", "/api/events")).events; cacheAt = Date.now();
   return cache;
 }
+const COLORS = [["rot", "Rot"], ["blau", "Blau"], ["gruen", "Grün"], ["gelb", "Gelb"], ["lila", "Lila"], ["orange", "Orange"]];
 const LATE = 6 * 3600 * 1000; // Event gilt bis 6 h nach Beginn als "läuft"
 const upcoming = (list) => list.filter((e) => new Date(e.startsAt).getTime() + LATE > Date.now());
 const when = (iso) => new Date(iso).toLocaleString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) + " Uhr";
@@ -17,7 +18,7 @@ function until(iso) {
   const days = Math.floor(d / 864e5), hrs = Math.floor((d % 864e5) / 36e5), min = Math.floor((d % 36e5) / 6e4);
   return "in " + (days ? `${days} Tag${days > 1 ? "en" : ""} ` : "") + (days < 3 ? `${hrs} Std. ` : "") + (!days ? `${min} Min.` : "");
 }
-const card = (e, big) => h("section", { class: "panel event-card" + (big ? " event-next" : "") },
+const card = (e, big) => h("section", { class: "panel event-card" + (big ? " event-next ev-" + (e.color || "rot") : "") },
   big ? h("p", { class: "join-kicker", text: "Nächstes Event" }) : null,
   h(big ? "h2" : "h3", { text: e.title }),
   h("p", { class: "event-when" }, h("strong", { text: when(e.startsAt) }), h("span", { class: "chip", text: until(e.startsAt) })),
@@ -36,6 +37,7 @@ export async function mountEventBanner() {
     const n = upcoming(await load()).find((e) => e.banner);
     if (!n) { bar.hidden = true; return; }
     clear(bar).append(h("a", { href: "#/events" }, h("strong", { text: n.title }), h("span", { text: ` · ${when(n.startsAt)} · ${until(n.startsAt)}` })));
+    bar.className = "event-banner ev-" + (n.color || "rot");
     bar.hidden = false;
   } catch { bar.hidden = true; }
 }
@@ -61,12 +63,13 @@ function editDialog(ev, done) {
     const pl = h("input", { id: "ev-p", type: "text", maxlength: "100", placeholder: "z. B. Spawn, Rathaus", value: ev ? ev.place : "" });
     const de = h("textarea", { id: "ev-d", maxlength: "800", rows: "4" }); de.value = ev ? ev.descr : "";
     const bn = h("input", { id: "ev-b", type: "checkbox" }); bn.checked = !!(ev && ev.banner);
+    const co = h("select", { id: "ev-c" }, ...COLORS.map(([v, t]) => h("option", { value: v, text: t, selected: (ev ? ev.color : "rot") === v || undefined })));
     const err = h("p", { class: "error-text", role: "alert" });
     const go = h("button", { class: "btn btn-primary", type: "button", text: "Speichern" });
     go.addEventListener("click", async () => {
       go.disabled = true; err.textContent = "";
       try {
-        await api.call("POST", "/api/mod/events", { id: ev ? ev.id : undefined, title: ti.value, startsAt: at.value ? new Date(at.value).toISOString() : "", place: pl.value, descr: de.value, banner: bn.checked });
+        await api.call("POST", "/api/mod/events", { id: ev ? ev.id : undefined, title: ti.value, startsAt: at.value ? new Date(at.value).toISOString() : "", place: pl.value, descr: de.value, banner: bn.checked, color: co.value });
         toast("Gespeichert."); close(); done(); mountEventBanner();
       } catch (e) { err.textContent = e.message; go.disabled = false; }
     });
@@ -75,7 +78,8 @@ function editDialog(ev, done) {
       h("div", { class: "field" }, h("label", { for: "ev-a", text: "Beginn" }), at),
       h("div", { class: "field" }, h("label", { for: "ev-p", text: "Ort (optional)" }), pl),
       h("div", { class: "field" }, h("label", { for: "ev-d", text: "Beschreibung (optional)" }), de),
-      h("label", { class: "row", for: "ev-b" }, bn, h("span", { text: "Roter Banner oben auf jeder Seite" })), err,
+      h("label", { class: "row", for: "ev-b" }, bn, h("span", { text: "Banner oben auf jeder Seite" })),
+      h("div", { class: "field" }, h("label", { for: "ev-c", text: "Farbe des Banners" }), co), err,
       h("div", { class: "row" }, go, h("button", { class: "btn", type: "button", text: "Abbrechen", onclick: close })));
   });
 }

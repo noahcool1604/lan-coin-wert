@@ -90,3 +90,10 @@
 .discord-btn:hover { background: #4752c4; }
 .discord-link { display: inline-block; background: #5865f2; color: #fff !important; padding: 10px 22px; border-radius: 8px; font-size: 1.05rem; text-decoration: none; }
 .discord-link { color: #8b95ff; font-weight: 700; }
+.event-banner.ev-blau { background: #1e5bd6; border-bottom-color: #133a8a; }
+.event-banner.ev-gruen { background: #1f8a3b; border-bottom-color: #125224; }
+.event-banner.ev-gelb { background: #f5b638; color: #1b2338; border-bottom-color: #a87512; }
+.event-banner.ev-gelb a { color: #1b2338; }
+.event-banner.ev-lila { background: #7b3fd1; border-bottom-color: #4b2385; }
+.event-banner.ev-orange { background: #e2641c; border-bottom-color: #8f3c0e; }
+.event-next.ev-blau { border-left-color: #1e5bd6; } .event-next.ev-gruen { border-left-color: #1f8a3b; } .event-next.ev-gelb { border-left-color: #f5b638; } .event-next.ev-lila { border-left-color: #7b3fd1; } .event-next.ev-orange { border-left-color: #e2641c; }
