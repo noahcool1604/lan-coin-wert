@@ -12,17 +12,15 @@ export class ApiError extends Error {
   }
 }
 
-// Die Sitzung liegt nur im sessionStorage (verschwindet, wenn der Tab geschlossen wird).
+// Die Sitzung liegt im localStorage (bleibt auch nach dem Schließen des Tabs). Ablauf prüft der Server (gleitend).
 // Es werden niemals Passwörter gespeichert, nur die Sitzung (Token).
 export const session = {
   get() {
     try {
-      const s = JSON.parse(sessionStorage.getItem(KEY) || "null");
+      let raw = localStorage.getItem(KEY);
+      if (!raw) { raw = sessionStorage.getItem(KEY); if (raw) { localStorage.setItem(KEY, raw); sessionStorage.removeItem(KEY); } }
+      const s = JSON.parse(raw || "null");
       if (!s || !s.token) return null;
-      if (Date.parse(s.expiresAt) <= Date.now()) {
-        sessionStorage.removeItem(KEY);
-        return null;
-      }
       return s;
     } catch {
       return null;
@@ -30,7 +28,7 @@ export const session = {
   },
   set(s) {
     try {
-      sessionStorage.setItem(KEY, JSON.stringify(s));
+      localStorage.setItem(KEY, JSON.stringify(s));
     } catch {
       /* Speicher gesperrt: Sitzung gilt dann nur bis zum Neuladen */
       memory = s;
@@ -39,7 +37,7 @@ export const session = {
   clear() {
     memory = null;
     try {
-      sessionStorage.removeItem(KEY);
+      localStorage.removeItem(KEY); sessionStorage.removeItem(KEY);
     } catch {
       /* ignorieren */
     }
