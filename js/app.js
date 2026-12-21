@@ -17,6 +17,7 @@ import { renderEinsatz, einsatzMember } from "./einsatz.js";
 import { renderBilder } from "./bilder.js";
 import { renderBeitreten } from "./beitreten.js";
 import { renderTutorials } from "./tutorials.js";
+import { renderEvents, nextEventCard, mountEventBanner } from "./events.js";
 import { renderDienste, renderWirtschaft, renderRechner, renderListe, featureOverview } from "./pages.js";
 
 const main = document.getElementById("main");
@@ -38,6 +39,7 @@ const TABS = [
   ["karte", "#/karte", "Karte", "Karte – LAN-Coin Wert"],
   ["einsatz", "#/einsatz", "Einsatz", "Einsatz – LAN-Coin Wert"],
   ["ruhm", "#/ruhmeshalle", "Ruhmeshalle", "Ruhmeshalle – LAN-Coin Wert"],
+  ["events", "#/events", "Events", "Events – LAN-Coin Wert"],
   ["tutorials", "#/tutorials", "Tutorials", "Video-Tutorials – LAN-Coin Wert"],
 ];
 // Hauptmenü: jede Gruppe ist ein eigener Menüpunkt, ihre Unterseiten stehen darunter.
@@ -45,7 +47,7 @@ const GROUPS = [
   ["Preise", ["list", "rechner"]],
   ["Läden", ["laeden", "bilder"]],
   ["Welt", ["karte", "ruhm"]],
-  ["Server", ["beitreten", "tutorials", "dienste", "wirtschaft"]],
+  ["Server", ["beitreten", "events", "tutorials", "dienste", "wirtschaft"]],
 ];
 // Kurze Erklärung zu jeder Seite: steht unter den Reitern, damit man weiß, wo was ist.
 const HINTS = {
@@ -56,6 +58,7 @@ const HINTS = {
   karte: "Läden und wichtige Orte der Welt auf der Karte.",
   ruhm: "Ranglisten der Spieler.",
   beitreten: "So kommst du auf den Server.",
+  events: "Termine und Aktionen auf dem Server.",
   tutorials: "Videos, die zeigen, wie Dinge auf dem Server gehen.",
   dienste: "Hotels und Gericht mit ihren Preisen.",
   wirtschaft: "Richtwerte, damit die Wirtschaft fair bleibt.",
@@ -121,6 +124,7 @@ async function route() {
   if (name === "list") await renderList(main);
   else if (name === "beitreten") renderBeitreten(main);
   else if (name === "tutorials") await renderTutorials(main);
+  else if (name === "events") await renderEvents(main);
   else if (name === "dienste") renderDienste(main);
   else if (name === "wirtschaft") renderWirtschaft(main);
   else if (name === "rechner") await renderRechner(main);
@@ -136,7 +140,9 @@ async function route() {
     cleanup = await renderAccount(main, { onAuthChange: () => { drawNav("konto"); startNotifPoll(); checkEinsatz(); } });
     if (!session.get()) main.append(featureOverview());
   } else cleanup = await renderAdminHub(main);
+  if (name === "list") { const ev = await nextEventCard(); if (ev) main.prepend(ev); }
   if (titles[name]) main.prepend(tabBar(name));
+  mountEventBanner();
   // Live: Seiten ohne Eingabefelder laden sich alle paar Sekunden von selbst neu.
   // Neu zeichnen nur, wenn sich wirklich etwas geändert hat: erst abseits der Seite aufbauen, dann vergleichen und austauschen.
   const again = (fn) => async () => {

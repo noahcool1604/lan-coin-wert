@@ -80,3 +80,11 @@
 .tut-play::after { content: ""; position: absolute; left: 30px; top: 22px; border-style: solid; border-width: 16px 0 16px 26px; border-color: transparent transparent transparent #1b2338; }
 .tut-poster:hover .tut-play, .tut-poster:focus-visible .tut-play { transform: scale(1.08); }
 .tut-thumb-prev { display: block; max-width: 240px; margin: 8px 0; border-radius: 8px; }
+/* Events + Discord */
+.event-banner { background: #c62828; color: #fff; text-align: center; padding: 10px 16px; font-size: 15px; border-bottom: 3px solid #7f1414; }
+.event-banner a { color: #fff; text-decoration: none; }
+.event-banner a:hover strong { text-decoration: underline; }
+.event-next { border-left: 6px solid #c62828; }
+.event-when { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.discord-btn { background: #5865f2; color: #fff; border-color: #2f3aa8; }
+.discord-link { color: #8b95ff; font-weight: 700; }

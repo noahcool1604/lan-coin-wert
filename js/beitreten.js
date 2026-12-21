@@ -30,6 +30,7 @@ export function renderBeitreten(root) {
       h("h1", { text: "Auf den LAN-Server kommen" }),
       h("p", { class: "lead", text: "Minecraft Bedrock mit eigener Währung (LAN-Coins), Bank, Läden, Hotels und Gericht." }),
       h("div", { class: "join-fields" }, field("Serveradresse", HOST), field("Port", PORT)),
+      h("p", { class: "row" }, h("a", { class: "btn discord-btn", href: "https://discord.gg/FfCzA54hW2", target: "_blank", rel: "noopener", text: "Discord beitreten" }), h("span", { class: "muted", text: "News, Events und Hilfe." })),
       h("p", { class: "hint", text: "19132 ist der Standard-Port von Minecraft Bedrock. Du musst ihn trotzdem eintragen, wenn dein Spiel danach fragt." }),
       h("div", { class: "row" }, h("button", { class: "btn btn-primary", type: "button", text: "Geführte Tour starten", onclick: () => startTour(0) }), h("span", { class: "muted", text: "Zeigt dir jede Seite der Website. Die markierten Knöpfe klickst du selbst." }))),
     h("section", { class: "panel" },

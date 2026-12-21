@@ -9,6 +9,7 @@ import { renderAdminPleite } from "./pleite.js";
 import { renderAdminBilder } from "./adminbilder.js";
 import { renderMeldungen, renderTeam } from "./moderation.js";
 import { renderAdminTutorials } from "./tutorials.js";
+import { renderAdminEvents } from "./events.js";
 
 const GROUPS = [
   ["", [["start", "Start", "Überblick und Abkürzungen."]]],
@@ -31,13 +32,14 @@ const GROUPS = [
   ]],
   ["Kontrolle", [
     ["meldungen", "Preisfehler", "Von Spielern gemeldete falsche Preise."],
+    ["events", "Events", "Termine anlegen, nächstes Event auf der Startseite, roter Banner."],
     ["tutorials", "Video-Tutorials", "Videos für die Tutorial-Seite hinzufügen."],
     ["protokoll", "Protokoll", "Wer hat wann was geändert? Mit Suche."],
     ["team", "Team & Rechte", "Moderatoren hinzufügen und ihre Rechte verwalten."],
   ]],
 ];
 // Welche Rechte ein Bereich braucht (das Backend prüft es zusätzlich).
-const NEED = { spieler: "spieler", bann: "bannen", inventare: "spieler", orte: "welt", aktionen: "aktionen", scoreboards: "aktionen", laeden: "laeden", preise: "preise", geraete: "laeden", bilder: "bilder", pleite: "laeden", protokoll: "protokoll", meldungen: "meldungen", tutorials: "tutorials", team: "owner" };
+const NEED = { spieler: "spieler", bann: "bannen", inventare: "spieler", orte: "welt", aktionen: "aktionen", scoreboards: "aktionen", laeden: "laeden", preise: "preise", geraete: "laeden", bilder: "bilder", pleite: "laeden", protokoll: "protokoll", meldungen: "meldungen", tutorials: "tutorials", events: "events", team: "owner" };
 let SECTIONS = GROUPS.flatMap(([, l]) => l);
 let groups = GROUPS;
 
@@ -92,6 +94,7 @@ export async function renderAdminHub(root) {
       : ["laeden", "geraete", "protokoll", "pleite", "bilder"].includes(sec) ? await ({ laeden: renderAdminShops, geraete: renderAdminDevices, protokoll: renderAdminAudit, pleite: renderAdminPleite, bilder: renderAdminBilder }[sec])(holder).catch((e) => { holder.append(h("p", { class: "error-text", role: "alert", text: e.message })); })
       : sec === "meldungen" ? await renderMeldungen(holder)
       : sec === "tutorials" ? await renderAdminTutorials(holder)
+      : sec === "events" ? await renderAdminEvents(holder)
       : sec === "team" ? await renderTeam(holder)
       : sec === "preise" ? await renderAdmin(holder, { embedded: true })
       : await renderZentrale(holder, { embedded: true, sidebar: true, tab: sec });
