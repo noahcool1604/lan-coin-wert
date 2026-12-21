@@ -86,5 +86,7 @@
 .event-banner a:hover strong { text-decoration: underline; }
 .event-next { border-left: 6px solid #c62828; }
 .event-when { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-.discord-btn { background: #5865f2; color: #fff; border-color: #2f3aa8; }
+.discord-btn { background: #5865f2; color: #fff; border-color: #2f3aa8; font-size: 1.25rem; padding: 16px 32px; min-width: 260px; text-align: center; }
+.discord-btn:hover { background: #4752c4; }
+.discord-link { display: inline-block; background: #5865f2; color: #fff !important; padding: 10px 22px; border-radius: 8px; font-size: 1.05rem; text-decoration: none; }
 .discord-link { color: #8b95ff; font-weight: 700; }
