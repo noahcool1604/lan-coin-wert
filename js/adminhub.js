@@ -10,6 +10,8 @@ import { renderAdminBilder } from "./adminbilder.js";
 import { renderMeldungen, renderTeam } from "./moderation.js";
 import { renderAdminTutorials } from "./tutorials.js";
 import { renderAdminEvents } from "./events.js";
+import { renderAdminPlots } from "./grundstuecke.js";
+import { renderAdminWages } from "./loehne.js";
 
 const GROUPS = [
   ["", [["start", "Start", "Überblick und Abkürzungen."]]],
@@ -20,10 +22,12 @@ const GROUPS = [
   ]],
   ["Welt", [
     ["orte", "Orte", "Orte für die Karte und Schnellreise eintragen."],
+    ["grundstuecke", "Grundstücke", "Regeln festlegen, Grundstücke ansehen und löschen."],
     ["aktionen", "Aktionen", "Befehle im Spiel auslösen, zum Beispiel Nachrichten oder Items."],
     ["scoreboards", "Scoreboards", "Punktetafeln des Servers ansehen."],
   ]],
   ["Wirtschaft", [
+    ["loehne", "Löhne & Arbeitslose", "Wer bekommt pro Minecraft-Tag wie viele LAN-Coins?"],
     ["laeden", "Läden & Gericht", "Läden anlegen und bearbeiten, Gerichtstermine abarbeiten."],
     ["preise", "Preise & Einträge", "Item-Preise und Katalog pflegen."],
     ["geraete", "Geräte", "Kartenlesegeräte, Gebühren und Einzahl-Blöcke."],
@@ -39,7 +43,7 @@ const GROUPS = [
   ]],
 ];
 // Welche Rechte ein Bereich braucht (das Backend prüft es zusätzlich).
-const NEED = { spieler: "spieler", bann: "bannen", inventare: "spieler", orte: "welt", aktionen: "aktionen", scoreboards: "aktionen", laeden: "laeden", preise: "preise", geraete: "laeden", bilder: "bilder", pleite: "laeden", protokoll: "protokoll", meldungen: "meldungen", tutorials: "tutorials", events: "events", team: "owner" };
+const NEED = { spieler: "spieler", bann: "bannen", inventare: "spieler", orte: "welt", aktionen: "aktionen", scoreboards: "aktionen", laeden: "laeden", preise: "preise", geraete: "laeden", bilder: "bilder", pleite: "laeden", protokoll: "protokoll", meldungen: "meldungen", tutorials: "tutorials", events: "events", grundstuecke: "welt", loehne: "loehne", team: "owner" };
 let SECTIONS = GROUPS.flatMap(([, l]) => l);
 let groups = GROUPS;
 
@@ -95,6 +99,8 @@ export async function renderAdminHub(root) {
       : sec === "meldungen" ? await renderMeldungen(holder)
       : sec === "tutorials" ? await renderAdminTutorials(holder)
       : sec === "events" ? await renderAdminEvents(holder)
+      : sec === "grundstuecke" ? await renderAdminPlots(holder)
+      : sec === "loehne" ? await renderAdminWages(holder)
       : sec === "team" ? await renderTeam(holder)
       : sec === "preise" ? await renderAdmin(holder, { embedded: true })
       : await renderZentrale(holder, { embedded: true, sidebar: true, tab: sec });

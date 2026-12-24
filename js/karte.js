@@ -1,8 +1,9 @@
-// Karte: Gelände von oben, Läden, Orte der Admins und (für Angemeldete) die Spieler live.
+// Karte: Gelände von oben, Grundstücke, Läden, Orte der Admins und (für Angemeldete) die Spieler live.
 // Ziehen = verschieben, Mausrad/Kneifen = zoomen. Infos und Spielerliste liegen über der Karte.
 import { api } from "./api.js";
 import { h, clear, toast } from "./ui.js";
 import { COLORS, SHADE } from "./mappalette.js";
+import { PLOT_COLORS } from "./grundstuecke.js";
 
 const NS = "http://www.w3.org/2000/svg";
 const el = (t, a = {}, ...k) => { const n = document.createElementNS(NS, t); for (const [x, v] of Object.entries(a)) n.setAttribute(x, String(v)); for (const c of k) if (c) n.append(c); return n; };
@@ -44,6 +45,8 @@ export async function renderKarte(root) {
   };
   const info = h("div", { class: "karte-card", hidden: true, "aria-live": "polite" });
   const playersBox = h("div", { class: "karte-card karte-players" });
+  const plotsBox = h("section", { class: "panel" });
+  const plotLines = (p) => [`Besitzer: ${p.owner}`, `X ${p.x1} bis ${p.x2}, Z ${p.z1} bis ${p.z2} (${p.x2 - p.x1 + 1} × ${p.z2 - p.z1 + 1} Blöcke)`, p.note ? `Besondere Regel: ${p.note}` : "", data.plotRules ? "Hier gelten die Grundstücksregeln (unter der Karte)." : ""].filter(Boolean);
   const X = (x) => W / 2 + (x - view.x) * view.s;
   const Z = (z) => H / 2 + (z - view.z) * view.s;
 
@@ -103,6 +106,7 @@ export async function renderKarte(root) {
       for (const key of coarse.keys()) { const [tx, tz] = key.split(",").map(Number); out.push([tx * 64, tz * 64], [tx * 64 + 64, tz * 64 + 64]); }
     }
     for (const p of data.pois) if (p.dim === dim) out.push([p.x, p.z]);
+    for (const p of data.plots || []) if (p.dim === dim) out.push([p.x1, p.z1], [p.x2 + 1, p.z2 + 1]);
     for (const p of data.players || []) if (p.dim === dim) out.push([p.x, p.z]);
     return out;
   };
@@ -130,9 +134,11 @@ export async function renderKarte(root) {
     info.hidden = false;
     info.append(h("button", { class: "karte-x", type: "button", "aria-label": "Schließen", text: "×", onclick: () => { info.hidden = true; } }), h("strong", { text: title }), ...lines.map((l) => h("div", { class: "hint", text: l })));
   };
+  // Das Ziehen fängt den Zeiger ein, deshalb kommt ein Klick immer am SVG an: dort nachsehen, was darunter liegt.
+  const hits = new WeakMap();
   const hit = (node, title, lines) => {
     node.setAttribute("class", (node.getAttribute("class") || "") + " clickable");
-    node.addEventListener("click", (e) => { e.stopPropagation(); show(title, lines); });
+    hits.set(node, () => show(title, lines));
     return node;
   };
   function draw() {
@@ -145,6 +151,15 @@ export async function renderKarte(root) {
     for (let x = gx0; x <= gx1; x += step) { svg.append(el("line", { x1: X(x), x2: X(x), y1: 0, y2: H, class: x === 0 ? "karte-axis" : "karte-grid" })); const t = el("text", { x: X(x) + 3, y: 12, class: "karte-lbl" }); t.textContent = x; svg.append(t); }
     for (let z = gz0; z <= gz1; z += step) { svg.append(el("line", { x1: 0, x2: W, y1: Z(z), y2: Z(z), class: z === 0 ? "karte-axis" : "karte-grid" })); const t = el("text", { x: 3, y: Z(z) - 3, class: "karte-lbl" }); t.textContent = z; svg.append(t); }
     const label = (x, z, text, dy = -12) => { const t = el("text", { x, y: z + dy, class: "karte-name", "text-anchor": "middle" }); t.textContent = text; svg.append(t); };
+    // Grundstücke zuerst, damit Orte, Läden und Spieler darüber liegen
+    for (const p of data.plots || []) {
+      if (p.dim !== dim) continue;
+      const x = X(p.x1), z = Z(p.z1), w = (p.x2 - p.x1 + 1) * view.s, d = (p.z2 - p.z1 + 1) * view.s;
+      if (x > W || z > H || x + w < 0 || z + d < 0) continue;
+      const c = (PLOT_COLORS[p.color] || PLOT_COLORS.gruen)[1];
+      svg.append(hit(el("rect", { x, y: z, width: Math.max(w, 5), height: Math.max(d, 5), class: "karte-plot", fill: c, stroke: c }), p.name, plotLines(p)));
+      if (w >= 60) label(x + w / 2, z + d / 2, p.name, 4);
+    }
     for (const p of data.pois) {
       if (p.dim !== dim) continue;
       const x = X(p.x), z = Z(p.z);
@@ -205,6 +220,27 @@ export async function renderKarte(root) {
     }
   }
 
+  // ---------- Grundstücke: Regeln und Liste unter der Karte
+  let plotsShown = "";
+  function paintPlots() {
+    const list = data.plots || [], sig = JSON.stringify([list, data.plotRules]);
+    if (sig === plotsShown) return;
+    plotsShown = sig;
+    clear(plotsBox);
+    plotsBox.append(h("h2", { text: `Grundstücke (${list.length})` }));
+    if (data.plotRules) plotsBox.append(h("h3", { text: "Regeln auf Grundstücken" }), h("p", { class: "plot-rules", text: data.plotRules }));
+    plotsBox.append(list.length
+      ? h("ul", { class: "history" }, list.map((p) => h("li", {}, h("div", {},
+        h("span", { class: "sym plot-" + p.color, "aria-hidden": "true" }), " ", h("strong", { text: p.name }),
+        ...plotLines(p).slice(0, p.note ? 3 : 2).map((l) => h("div", { class: "hint", text: l }))),
+      h("button", { class: "btn btn-small", type: "button", "aria-label": `${p.name} auf der Karte zeigen`, text: "Zeigen", onclick: () => {
+        dim = p.dim; dimSel.value = dim; view.x = (p.x1 + p.x2 + 1) / 2; view.z = (p.z1 + p.z2 + 1) / 2;
+        view.s = Math.min(8, W / (p.x2 - p.x1 + 1) / 2, H / (p.z2 - p.z1 + 1) / 2);
+        draw(); show(p.name, plotLines(p)); svg.scrollIntoView({ block: "center" });
+      } }))))
+      : h("p", { class: "empty", text: "Es gibt noch keine Grundstücke." }));
+  }
+
   // ---------- Bedienung
   const dimSel = h("select", { "aria-label": "Dimension" }, DIMS.map(([k, t]) => h("option", { value: k, text: t })));
   dimSel.addEventListener("change", () => { dim = dimSel.value; fit(); draw(); });
@@ -216,8 +252,13 @@ export async function renderKarte(root) {
   };
   const toSvg = (e) => { const r = svg.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * W, ((e.clientY - r.top) / r.height) * H]; };
   const ptrs = new Map();
-  let pinch = 0, drag = null;
-  svg.addEventListener("pointerdown", (e) => { ptrs.set(e.pointerId, e); svg.setPointerCapture(e.pointerId); if (ptrs.size === 1) drag = { x: e.clientX, y: e.clientY, vx: view.x, vz: view.z }; else { drag = null; pinch = 0; } });
+  let pinch = 0, drag = null, downAt = null;
+  svg.addEventListener("click", (e) => {
+    if (downAt && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return; // war Ziehen
+    const open = hits.get(document.elementFromPoint(e.clientX, e.clientY));
+    if (open) open();
+  });
+  svg.addEventListener("pointerdown", (e) => { downAt = [e.clientX, e.clientY]; ptrs.set(e.pointerId, e); svg.setPointerCapture(e.pointerId); if (ptrs.size === 1) drag = { x: e.clientX, y: e.clientY, vx: view.x, vz: view.z }; else { drag = null; pinch = 0; } });
   svg.addEventListener("pointermove", (e) => {
     const [sx, sz] = toSvg(e);
     coord.textContent = `X ${Math.round(view.x + (sx - W / 2) / view.s)}, Z ${Math.round(view.z + (sz - H / 2) / view.s)}`;
@@ -247,21 +288,21 @@ export async function renderKarte(root) {
   clear(root);
   root.append(h("section", { class: "panel" },
     h("h1", { text: "Karte" }),
-    h("p", { class: "lead", text: "Gelände von oben, Läden, Orte und – wenn du angemeldet bist – die Spieler live. Ein Laden erscheint, sobald sein Besitzer unter „Mein Laden“ einen Karten-Standort einträgt." }),
+    h("p", { class: "lead", text: "Gelände von oben, Grundstücke (farbig), Läden, Orte und – wenn du angemeldet bist – die Spieler live. Ein Laden erscheint, sobald sein Besitzer unter „Mein Laden“ einen Karten-Standort einträgt." }),
     h("div", { class: "karte" }, canvas, svg,
       h("div", { class: "karte-bar" }, dimSel, live,
         h("button", { class: "btn btn-small", type: "button", "aria-label": "Näher", text: "+", onclick: () => zoom(1.4) }),
         h("button", { class: "btn btn-small", type: "button", "aria-label": "Weiter weg", text: "−", onclick: () => zoom(1 / 1.4) }),
         h("button", { class: "btn btn-small", type: "button", text: "Alles", onclick: () => { fit(); draw(); } })),
       h("div", { class: "karte-side" }, info, playersBox),
-      coord)));
-  paintPlayers(); fit(); fitted = false; draw(); glide();
+      coord)), plotsBox);
+  paintPlots(); paintPlayers(); fit(); fitted = false; draw(); glide();
   loadCoarse();
 
   const refresh = async () => {
     if (dead) return;
     if (!document.hidden) {
-      try { data = await api.call("GET", "/api/map?t=" + Date.now()); if (++tick % 30 === 0) loadCoarse(); paintPlayers(); glide(); liveBadge(true); if (tick % 3 === 0) { asked.clear(); wantFine(); } } catch { liveBadge(false); }
+      try { data = await api.call("GET", "/api/map?t=" + Date.now()); if (++tick % 30 === 0) loadCoarse(); paintPlots(); paintPlayers(); glide(); liveBadge(true); if (tick % 3 === 0) { asked.clear(); wantFine(); } } catch { liveBadge(false); }
     }
     if (!dead) timer = setTimeout(refresh, 2000);
   };

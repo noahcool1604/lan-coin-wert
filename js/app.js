@@ -55,7 +55,7 @@ const HINTS = {
   rechner: "Mehrere Gegenstände zu einem Gesamtpreis zusammenrechnen.",
   laeden: "Die Läden der Spieler und was sie anbieten.",
   bilder: "Eigene Fotos als Wandbild ins Spiel bringen (Anmeldung nötig).",
-  karte: "Läden und wichtige Orte der Welt auf der Karte.",
+  karte: "Grundstücke, Läden und wichtige Orte der Welt auf der Karte.",
   ruhm: "Ranglisten der Spieler.",
   beitreten: "So kommst du auf den Server.",
   events: "Termine und Aktionen auf dem Server.",

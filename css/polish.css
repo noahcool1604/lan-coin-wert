@@ -37,6 +37,17 @@
 .karte-lbl { fill: #9fb0cc; font-size: 11px; }
 .karte-name { fill: #fff; font-size: 12px; paint-order: stroke; stroke: #000; stroke-width: 3px; pointer-events: none; }
 .karte-shop { stroke: #000; stroke-width: 2; }
+.karte-plot { fill-opacity: .35; stroke-width: 2; }
+.karte-plot:hover { fill-opacity: .55; }
+.plot-gruen { background: #3fcf5f; }
+.plot-blau { background: #3d8bff; }
+.plot-rot { background: #ff4d4d; }
+.plot-gelb { background: #ffd83d; }
+.plot-lila { background: #b06bff; }
+.plot-orange { background: #ff9a2e; }
+.plot-tuerkis { background: #2fd9d0; }
+.plot-pink { background: #ff6fc4; }
+.plot-rules { white-space: pre-wrap; }
 .karte-poi { fill: #f2b134; stroke: #000; stroke-width: 2; }
 .karte-player { fill: #e5484d; stroke: #fff; stroke-width: 2; }
 .karte-player.is-hidden { stroke-dasharray: 3 2; opacity: .75; }
@@ -116,7 +127,9 @@
 .karte-coord { position: absolute; left: 10px; bottom: 8px; background: rgba(0, 0, 0, .6); color: #fff; font: .85rem/1 var(--text); padding: .25rem .45rem; pointer-events: none; z-index: 2; }
 .karte-coord:empty { display: none; }
 @media (max-width: 40rem) {
-  .karte-side { width: auto; left: 10px; top: auto; bottom: 34px; max-height: 45%; flex-direction: column-reverse; }
+  /* Handy: Infos unter die Karte, sonst verdecken sie die Grundstücke */
+  .karte-side { position: static; width: auto; margin-top: 3px; }
+  .karte-coord { bottom: auto; top: 58px; }
   .karte-players { max-height: 8rem; }
 }
 
